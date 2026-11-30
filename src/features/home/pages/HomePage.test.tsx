@@ -39,6 +39,7 @@ const empty: LiveStats = {
 }
 
 const current = {
+  reservationId: 'a3f9c2e17b4d4e5f8a1b2c3d4e5f6a7b',
   startDate: '2026-11-01',
   endDate: '2026-11-03',
   remainingNights: 1,
@@ -48,6 +49,7 @@ const current = {
 }
 
 const next = {
+  reservationId: 'b4a0d3f28c5e5f6a9b2c3d4e5f6a7b8c',
   startDate: '2026-11-10',
   endDate: '2026-11-12',
   daysUntil: 8,

@@ -956,6 +956,11 @@ export interface components {
          */
         CurrentReservationInfo: {
             /**
+             * @description Id of the current reservation. Use it with GET /api/reservations/{id} to fetch the full reservation.
+             * @example a3f9c2e17b4d4e5f8a1b2c3d4e5f6a7b
+             */
+            reservationId: string;
+            /**
              * Format: date
              * @description First day of the current reservation (check-in date, inclusive).
              * @example 2026-07-10
@@ -990,6 +995,11 @@ export interface components {
          * @description Details about the next upcoming reservation. Null if no future reservation exists.
          */
         NextReservationInfo: {
+            /**
+             * @description Id of the next reservation. Use it with GET /api/reservations/{id} to fetch the full reservation.
+             * @example a3f9c2e17b4d4e5f8a1b2c3d4e5f6a7b
+             */
+            reservationId: string;
             /**
              * Format: date
              * @description First day of the next reservation (check-in date, inclusive).
