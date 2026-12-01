@@ -1,11 +1,15 @@
-import type { ReservationCreate } from '@/features/reservations/api/types.ts'
+import type {
+  Reservation,
+  ReservationCreate,
+  ReservationUpdate,
+} from '@/features/reservations/api/types.ts'
 import {
   DEFAULT_ARRIVAL_TIME_OSLO,
   DEFAULT_DEPARTURE_TIME_OSLO,
 } from '@/features/reservations/lib/times.ts'
 import { quickPicks } from '@/features/reservations/lib/period.ts'
 import { isDateWithin } from '@/shared/lib/dates.ts'
-import { osloToInstant } from '@/shared/lib/times.ts'
+import { instantToOslo, osloToInstant } from '@/shared/lib/times.ts'
 
 export interface DraftPeriod {
   startDate: string
@@ -150,4 +154,58 @@ export function defaultGuests(
   return all
     .filter((guest) => guest.isFamily || guest.id === currentUserId)
     .map((guest) => ({ guestId: guest.id, fromDate: null, toDate: null }))
+}
+
+/**
+ * The draft of an existing reservation: the period as Oslo dates and times (seconds dropped) and
+ * the guests with their own dates as stored, sorted by first name (then guest id), as in the
+ * guest list of a new reservation.
+ */
+export function draftFromReservation(reservation: Reservation): {
+  period: DraftPeriod
+  guests: DraftGuest[]
+} {
+  const start = instantToOslo(reservation.startTime)
+  const end = instantToOslo(reservation.endTime)
+  const guests = [...reservation.guests]
+    .sort(
+      (a, b) => a.firstName.localeCompare(b.firstName, 'nb') || a.guestId.localeCompare(b.guestId),
+    )
+    .map((guest) => ({
+      guestId: guest.guestId,
+      fromDate: guest.fromDate ?? null,
+      toDate: guest.toDate ?? null,
+    }))
+  return {
+    period: {
+      startDate: start.date,
+      endDate: end.date,
+      arrivalTime: start.time,
+      departureTime: end.time,
+    },
+    guests,
+  }
+}
+
+/**
+ * The request body for an edit. While the period is the one that was loaded, the loaded instants
+ * (with seconds, and times before 02:00) and the guests' dates go back as they are: the API then
+ * sees no change of times and keeps check-in, check-out and trips. Otherwise the instants are
+ * rebuilt from the draft and the guest dates normalised as in `buildCreateRequest`. Always sends
+ * the loaded `version`.
+ */
+export function buildUpdateRequest(
+  reservation: Reservation,
+  period: DraftPeriod,
+  guests: DraftGuest[],
+): ReservationUpdate {
+  if (isSamePeriod(period, draftFromReservation(reservation).period)) {
+    return {
+      version: reservation.version,
+      startTime: reservation.startTime,
+      endTime: reservation.endTime,
+      guests: guests.map(({ guestId, fromDate, toDate }) => ({ guestId, fromDate, toDate })),
+    }
+  }
+  return { version: reservation.version, ...buildCreateRequest(period, guests) }
 }

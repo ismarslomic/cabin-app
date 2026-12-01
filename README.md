@@ -346,7 +346,7 @@ What is in `shared/lib/` (check here first, extend rather than duplicate):
 | File             | What it is for                                                                                                                                |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `dates.ts`       | Plain `yyyy-MM-dd` dates: arithmetic, ISO weekday, nights, `isDateWithin`, `todayInOslo`, `currentYearInOslo`, `formatDate`/`formatDateRange` |
-| `times.ts`       | Times of day (`HH:mm`) in Oslo time: `osloToInstant` (UTC instant for the API), `isTimeOfDay`, `isTimeBefore`                                 |
+| `times.ts`       | Times of day (`HH:mm`) in Oslo time: `osloToInstant` (UTC instant for the API), `instantToOslo`, `isTimeOfDay`, `isTimeBefore`                |
 | `numbers.ts`     | `isNumber`: is a string exactly the way JavaScript writes a number                                                                            |
 | `distance.ts`    | `formatKm`                                                                                                                                    |
 | `http.ts`        | `appFetch`, `SessionExpiredError`, `reloadForLogin`: every HTTP request goes through it                                                       |

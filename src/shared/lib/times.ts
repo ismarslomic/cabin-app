@@ -51,3 +51,18 @@ export function isTimeBefore(time: string, other: string): boolean {
     parse(time, TIME_FORMAT, reference).getTime() < parse(other, TIME_FORMAT, reference).getTime()
   )
 }
+
+/**
+ * The Oslo date and time of day of a UTC instant. Seconds are dropped, so
+ * `osloToInstant(...)` of the result need not give the same instant back (seconds, and the hour
+ * the clocks go back, which has two instants for one wall-clock time): keep the original instant
+ * when nothing was edited.
+ *
+ * @example
+ * instantToOslo('2026-01-10T15:00:00Z') // { date: '2026-01-10', time: '16:00' } (winter, UTC+1)
+ * instantToOslo('2026-03-28T23:30:00Z') // { date: '2026-03-29', time: '00:30' } (next day in Oslo)
+ */
+export function instantToOslo(instant: string): { date: string; time: string } {
+  const oslo = new TZDate(new Date(instant), OSLO_TIME_ZONE)
+  return { date: format(oslo, ISO_DATE_FORMAT), time: format(oslo, TIME_FORMAT) }
+}

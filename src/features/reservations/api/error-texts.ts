@@ -11,16 +11,19 @@ export const periodProblemTexts: Record<PeriodProblem, string> = {
 }
 
 /**
- * What a failed create shows, for a failure that is not handled for the whole app (session, no
- * access, no network: see `handleCommonFailure`).
+ * What a failed create or edit shows, for a failure that is not handled for the whole app
+ * (session, no access, no network: see `handleCommonFailure`).
  */
-export type CreateFailure =
+export type SaveFailure =
   /** Fixed in the period section. */
   | { kind: 'period'; problem: PeriodProblem }
   /** Shown inline under the guest list. */
   | { kind: 'inline'; text: string }
 
-const generalText = 'Kunne ikke opprette reservasjonen. Prøv igjen.'
+const generalTexts = {
+  create: 'Kunne ikke opprette reservasjonen. Prøv igjen.',
+  edit: 'Kunne ikke lagre endringene. Prøv igjen.',
+}
 
 const periodCodes: Record<string, PeriodProblem> = {
   OVERLAP: 'OVERLAP',
@@ -33,11 +36,16 @@ const busyText = 'Tjenesten er opptatt. Prøv igjen om litt.'
 
 const inlineTexts: Record<string, string> = {
   UNKNOWN_GUEST: 'En av gjestene finnes ikke lenger. Fjern gjesten og prøv igjen.',
+  INVALID_STAY: 'Datoene til en av gjestene passer ikke med perioden. Sjekk datoene og prøv igjen.',
   TEMPORARILY_UNAVAILABLE: busyText,
 }
 
-/** Maps a failed create request to what the UI shows. Never uses `ApiError.message`. */
-export function describeCreateFailure(failure: Failure): CreateFailure {
+/**
+ * Maps a failed create or edit request to what the UI shows. Never uses `ApiError.message`. A 412
+ * and a 404 of an edit are not here: the edit wrapper reads `failure.status` before the form.
+ */
+export function describeSaveFailure(failure: Failure, mode: 'create' | 'edit'): SaveFailure {
+  const generalText = generalTexts[mode]
   if (failure.kind !== 'api') return { kind: 'inline', text: generalText }
 
   // A 409 is an overlap, also when the body could not be read.
@@ -51,4 +59,20 @@ export function describeCreateFailure(failure: Failure): CreateFailure {
   const text =
     (failure.code && inlineTexts[failure.code]) || (failure.status === 503 ? busyText : generalText)
   return { kind: 'inline', text }
+}
+
+/** What a failed delete means: already gone (counts as deleted), changed by someone else, or a text. */
+export type DeleteFailure =
+  | { kind: 'gone' }
+  | { kind: 'conflict' }
+  | { kind: 'inline'; text: string }
+
+/** Maps a failed delete request to what the UI does. Never uses `ApiError.message`. */
+export function describeDeleteFailure(failure: Failure): DeleteFailure {
+  if (failure.kind === 'api') {
+    if (failure.status === 404) return { kind: 'gone' }
+    if (failure.status === 412) return { kind: 'conflict' }
+    if (failure.status === 503) return { kind: 'inline', text: busyText }
+  }
+  return { kind: 'inline', text: 'Kunne ikke slette reservasjonen. Prøv igjen.' }
 }

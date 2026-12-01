@@ -61,17 +61,23 @@ export function overlapsReservation(
   })
 }
 
-/** The first problem with a period, or null when it can be sent. */
+/**
+ * The first problem with a period, or null when it can be sent. `skipRangeRules` leaves out the
+ * length and how-far-ahead rules, which the API checks only when the times change.
+ */
 export function periodProblem(
   start: string,
   end: string,
   today: string,
   reservations: Reservation[],
+  options: { skipRangeRules?: boolean } = {},
 ): PeriodProblem | null {
   if (end <= start) return 'END_BEFORE_START'
-  if (nightsBetween(start, end) > MAX_NIGHTS) return 'TOO_LONG'
-  const limit = maxDate(today)
-  if (start > limit || end > limit) return 'TOO_FAR_AHEAD'
+  if (!options.skipRangeRules) {
+    if (nightsBetween(start, end) > MAX_NIGHTS) return 'TOO_LONG'
+    const limit = maxDate(today)
+    if (start > limit || end > limit) return 'TOO_FAR_AHEAD'
+  }
   if (overlapsReservation(start, end, reservations)) return 'OVERLAP'
   return null
 }

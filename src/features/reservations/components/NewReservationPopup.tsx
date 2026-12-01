@@ -1,10 +1,7 @@
 import { Actions, ActionsButton, ActionsGroup, ActionsLabel, Page, Popup } from 'framework7-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { reloadProfile, useProfile } from '@/features/profile/index.ts'
-import {
-  describeCreateFailure,
-  type PeriodProblem,
-} from '@/features/reservations/api/error-texts.ts'
+import { describeSaveFailure, type PeriodProblem } from '@/features/reservations/api/error-texts.ts'
 import { createReservation } from '@/features/reservations/api/reservations-api.ts'
 import type { Guest, Reservation } from '@/features/reservations/api/types.ts'
 import { useReservationFlowData } from '@/features/reservations/api/useReservationFlowData.ts'
@@ -115,7 +112,7 @@ function DraftFlow({
 
   // Shows a failure the whole app does not handle: where the user can fix it.
   const showCreateFailure = (failure: Failure) => {
-    const described = describeCreateFailure(failure)
+    const described = describeSaveFailure(failure, 'create')
     if (described.kind === 'period') {
       setServerProblem(described.problem)
     } else {
