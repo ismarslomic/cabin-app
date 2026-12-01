@@ -157,16 +157,29 @@ describe('normalizeGuestDates', () => {
   })
 })
 
+// A guest as the API returns it: the stay dates are always set (the reservation's own days by default).
+const stay = (
+  overrides: Partial<Reservation['guests'][number]> & { guestId: string },
+): Reservation['guests'][number] => ({
+  firstName: 'X',
+  lastName: 'X',
+  stayStartDate: '2026-12-04',
+  stayEndDate: '2026-12-06',
+  ...overrides,
+})
+
 const stored = (overrides: Partial<Reservation> = {}): Reservation =>
   ({
     id: '_r1',
     version: 7,
     startTime: '2026-12-04T15:00:00Z',
     endTime: '2026-12-06T12:00:00Z',
+    startDate: '2026-12-04',
+    endDate: '2026-12-06',
     guests: [
-      { guestId: 'z', firstName: 'Åse', lastName: 'X' },
-      { guestId: 'b', firstName: 'Bo', lastName: 'X', fromDate: '2026-12-05', toDate: null },
-      { guestId: 'a', firstName: 'Anna', lastName: 'X', toDate: '2026-12-05' },
+      stay({ guestId: 'z', firstName: 'Åse' }),
+      stay({ guestId: 'b', firstName: 'Bo', stayStartDate: '2026-12-05' }),
+      stay({ guestId: 'a', firstName: 'Anna', stayEndDate: '2026-12-05' }),
     ],
     ...overrides,
   }) as Reservation
@@ -201,13 +214,27 @@ describe('draftFromReservation', () => {
     ])
   })
 
-  it('sorts guests with the same first name by guest id', () => {
+  it('turns a stay equal to the reservation days into null, as the API stores it', () => {
     const { guests } = draftFromReservation(
       stored({
         guests: [
-          { guestId: 'y', firstName: 'Bo', lastName: '' },
-          { guestId: 'x', firstName: 'Bo', lastName: '' },
+          stay({ guestId: 'with-group' }),
+          stay({ guestId: 'late', stayStartDate: '2026-12-05' }),
+          stay({ guestId: 'early', stayEndDate: '2026-12-05' }),
         ],
+      }),
+    )
+    expect(guests.map(({ guestId, fromDate, toDate }) => ({ guestId, fromDate, toDate }))).toEqual([
+      { guestId: 'early', fromDate: null, toDate: '2026-12-05' },
+      { guestId: 'late', fromDate: '2026-12-05', toDate: null },
+      { guestId: 'with-group', fromDate: null, toDate: null },
+    ])
+  })
+
+  it('sorts guests with the same first name by guest id', () => {
+    const { guests } = draftFromReservation(
+      stored({
+        guests: [stay({ guestId: 'y', firstName: 'Bo' }), stay({ guestId: 'x', firstName: 'Bo' })],
       }),
     )
     expect(guests.map((g) => g.guestId)).toEqual(['x', 'y'])
@@ -240,8 +267,9 @@ describe('buildUpdateRequest', () => {
     // UTC dates of the loaded guests are compared with Oslo dates only for a changed period.
     const reservation = stored({
       startTime: '2026-12-03T23:30:00Z',
-      guests: [{ guestId: 'a', firstName: 'A', lastName: '', fromDate: '2026-12-04' }],
-    } as Partial<Reservation>)
+      startDate: '2026-12-03',
+      guests: [stay({ guestId: 'a', stayStartDate: '2026-12-04' })],
+    })
     const { period, guests } = draftFromReservation(reservation)
     expect(buildUpdateRequest(reservation, period, guests).guests).toEqual([
       { guestId: 'a', fromDate: '2026-12-04', toDate: null },

@@ -12,6 +12,7 @@ import type {
 import { loadProfile, resetProfileStore } from '@/features/profile/api/profile-store.ts'
 import { reloadForLogin } from '@/shared/lib/http.ts'
 import { resetFailureFeedback } from '@/shared/ui/failure-feedback.ts'
+import { reservationList } from '@/test/reservation-list.ts'
 
 vi.mock('@/shared/lib/http.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/http.ts')>()),
@@ -362,10 +363,24 @@ describe('HomePage', () => {
       version: 1,
       startTime: '2026-11-10T15:00:00Z',
       endTime: '2026-11-12T12:00:00Z',
+      startDate: '2026-11-10',
+      endDate: '2026-11-12',
       status: 'UPCOMING',
       guests: [
-        { guestId: 'g1', firstName: 'Kari', lastName: 'Test' },
-        { guestId: 'g2', firstName: 'Ola', lastName: 'Test' },
+        {
+          guestId: 'g1',
+          firstName: 'Kari',
+          lastName: 'Test',
+          stayStartDate: '2026-11-10',
+          stayEndDate: '2026-11-12',
+        },
+        {
+          guestId: 'g2',
+          firstName: 'Ola',
+          lastName: 'Test',
+          stayStartDate: '2026-11-10',
+          stayEndDate: '2026-11-12',
+        },
       ],
       createdTime: '2026-06-01T09:15:00Z',
       createdBy: 'g1',
@@ -403,7 +418,8 @@ describe('HomePage', () => {
           if (match?.[1] && init?.method === 'PUT') return Promise.resolve(put())
           if (match?.[1] && init?.method === 'DELETE') return Promise.resolve(del())
           if (match?.[1]) return Promise.resolve(reservation(match[1]))
-          if (url.startsWith('/api/reservations?')) return Promise.resolve(Response.json([]))
+          if (url.startsWith('/api/reservations?'))
+            return Promise.resolve(Response.json(reservationList()))
           return Promise.reject(new TypeError('Failed to fetch'))
         }),
       )

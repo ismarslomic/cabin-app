@@ -2,12 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createReservation,
   deleteReservation,
+  fetchReservationGroups,
   fetchReservations,
   getReservation,
   updateReservation,
 } from '@/features/reservations/api/reservations-api.ts'
 import { ApiRequestError } from '@/shared/lib/api-error.ts'
 import { SessionExpiredError } from '@/shared/lib/http.ts'
+import { reservationList } from '@/test/reservation-list.ts'
 
 const fetchMock = vi.fn()
 
@@ -18,12 +20,51 @@ describe('reservations api', () => {
     fetchMock.mockReset()
   })
 
-  it('reads reservations in a window', async () => {
-    fetchMock.mockResolvedValue(Response.json([{ id: 'a' }]))
+  it('reads the reservations of a window in the three groups', async () => {
+    const groups = reservationList({
+      next: [{ id: 'n' }],
+      previous: [{ id: 'p' }],
+      current: [{ id: 'c' }],
+    })
+    fetchMock.mockResolvedValue(Response.json(groups))
     vi.stubGlobal('fetch', fetchMock)
 
-    await expect(fetchReservations('2026-11-23', '2028-11-24')).resolves.toEqual([{ id: 'a' }])
+    await expect(fetchReservationGroups('2026-11-23', '2028-11-24')).resolves.toEqual(groups)
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/reservations?from=2026-11-23&to=2028-11-24')
+  })
+
+  it('flattens the groups into one list sorted by start time, then id', async () => {
+    const at = (id: string, startTime: string) => ({ id, startTime })
+    fetchMock.mockResolvedValue(
+      Response.json(
+        reservationList({
+          next: [at('n2', '2026-12-10T15:00:00Z'), at('n1', '2026-12-10T15:00:00Z')],
+          previous: [at('p', '2026-11-01T15:00:00Z')],
+          current: [at('c', '2026-12-01T15:00:00Z')],
+        }),
+      ),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const list = await fetchReservations('2026-11-01', '2026-12-31')
+    expect(list.map((reservation) => reservation.id)).toEqual(['p', 'c', 'n1', 'n2'])
+  })
+
+  it('gives an empty list when there are no reservations', async () => {
+    fetchMock.mockResolvedValue(Response.json(reservationList()))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(fetchReservations('2026-11-23', '2026-11-24')).resolves.toEqual([])
+  })
+
+  it('throws the status of a failed read of the groups', async () => {
+    fetchMock.mockResolvedValue(Response.json({ code: 'X', message: 'x' }, { status: 403 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(fetchReservationGroups('2026-11-23', '2026-11-24')).rejects.toMatchObject({
+      name: 'ApiRequestError',
+      status: 403,
+    })
   })
 
   it('posts a reservation as JSON and does not need to read the answer', async () => {

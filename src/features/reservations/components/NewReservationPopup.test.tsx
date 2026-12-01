@@ -9,6 +9,7 @@ import { reloadForLogin, SessionExpiredError } from '@/shared/lib/http.ts'
 import { NETWORK_TEXT, NO_ACCESS_TEXT, resetFailureFeedback } from '@/shared/ui/failure-feedback.ts'
 import NewReservationPopup from '@/features/reservations/components/NewReservationPopup.tsx'
 import { renderWithF7 } from '@/test/render-f7.tsx'
+import { reservationList } from '@/test/reservation-list.ts'
 
 vi.mock('@/shared/lib/http.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/http.ts')>()),
@@ -77,7 +78,9 @@ function stubReservations({
     if (url === '/api/reservations' && init?.method === 'POST') {
       return create(JSON.parse(init.body as string))
     }
-    if (url.startsWith('/api/reservations')) return Promise.resolve(Response.json(reservations))
+    if (url.startsWith('/api/reservations')) {
+      return Promise.resolve(Response.json(reservationList({ next: reservations })))
+    }
     if (url === '/api/guests') return Promise.resolve(Response.json(guests))
     if (url === '/api/me') return Promise.resolve(Response.json({ id: 'per', role: 'FAMILY_USER' }))
     return Promise.resolve(new Response(null, { status: 404 }))
@@ -1054,10 +1057,12 @@ describe('NewReservationPopup', () => {
 
   it('offers a retry when the reservations cannot be loaded', async () => {
     let failing = true
-    fetchMock.mockImplementation(() =>
+    fetchMock.mockImplementation((url: string) =>
       failing
         ? Promise.reject(new TypeError('Failed to fetch'))
-        : Promise.resolve(Response.json([])),
+        : Promise.resolve(
+            Response.json(url.startsWith('/api/reservations') ? reservationList() : []),
+          ),
     )
     vi.stubGlobal('fetch', fetchMock)
     const user = userEvent.setup()
