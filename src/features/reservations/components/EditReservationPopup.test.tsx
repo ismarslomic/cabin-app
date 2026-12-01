@@ -147,7 +147,24 @@ describe('EditReservationPopup', () => {
 
       expect(screen.queryByText('Hurtigvalg')).not.toBeInTheDocument()
       expect(screen.queryByRole('link', { name: 'Kommende helg' })).not.toBeInTheDocument()
-      expect(screen.getByText('Opprettet av Kari Test man 1. juni')).toBeInTheDocument()
+      expect(screen.getByText('Opprettet av Kari Test man 1. juni kl. 11:15')).toBeInTheDocument()
+    })
+
+    it('shows who changed it last, below the delete button', async () => {
+      stub({
+        reservation: () =>
+          Promise.resolve(
+            Response.json(stored({ updatedTime: '2026-06-02T06:00:00Z', updatedBy: 'system' })),
+          ),
+      })
+      renderPopup()
+      await loaded()
+
+      const changed = screen.getByText('Endret av system tir 2. juni kl. 08:00')
+      const remove = screen.getByRole('link', { name: 'Slett reservasjon' })
+      expect(
+        remove.compareDocumentPosition(changed) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
     })
 
     it('shows the raw creator when it is not a guest', async () => {
@@ -155,7 +172,7 @@ describe('EditReservationPopup', () => {
       renderPopup()
       await loaded()
 
-      expect(screen.getByText('Opprettet av system man 1. juni')).toBeInTheDocument()
+      expect(screen.getByText('Opprettet av system man 1. juni kl. 11:15')).toBeInTheDocument()
     })
 
     it('shows an error with a retry when the reservation cannot be loaded', async () => {
@@ -623,7 +640,8 @@ describe('EditReservationPopup', () => {
       await waitFor(() => {
         expect(save()).toHaveClass('disabled')
       })
-      expect(deleteButton()).toHaveClass('disabled')
+      // As in the guest popup, a list button is disabled through its row.
+      expect(deleteButton().closest('li')).toHaveClass('disabled')
       await act(async () => {
         finish(new Response(null, { status: 204 }))
         await Promise.resolve()
@@ -682,6 +700,39 @@ describe('EditReservationPopup', () => {
         expect(scrollIntoView).toHaveBeenCalled()
       })
     })
+  })
+
+  it('opens the delete sheet on a tap on Slett reservasjon when nothing is sent', async () => {
+    // The control for the next test: it shows that the selector sees an open sheet.
+    stub()
+    const user = userEvent.setup()
+    renderPopup()
+    await loaded()
+
+    await user.click(screen.getByRole('link', { name: 'Slett reservasjon' }))
+
+    await waitFor(() => {
+      expect(document.querySelector('.actions-modal.modal-in')).not.toBeNull()
+    })
+  })
+
+  it('ignores a tap on Slett reservasjon while a save is sent', async () => {
+    stub({ put: () => new Promise<Response>(() => undefined) })
+    const user = userEvent.setup()
+    renderPopup()
+    await loaded()
+    await removeGuest(user, 'Ola Test')
+    await user.click(save())
+    await waitFor(() => {
+      expect(save()).toHaveClass('disabled')
+    })
+
+    // jsdom ignores the pointer-events rule of the disabled row, so the click arrives.
+    await user.click(screen.getByRole('link', { name: 'Slett reservasjon' }))
+
+    // Framework7 keeps the sheet in the page; it is open only with the `modal-in` class.
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(document.querySelector('.actions-modal.modal-in')).toBeNull()
   })
 
   describe('the busy check', () => {

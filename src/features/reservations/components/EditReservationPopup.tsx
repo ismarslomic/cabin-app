@@ -22,7 +22,7 @@ import {
   type DraftPeriod,
 } from '@/features/reservations/lib/draft.ts'
 import {
-  createdByText,
+  auditTexts,
   deleteChangesStatistics,
   hasCheckInOut,
 } from '@/features/reservations/lib/reservation-info.ts'
@@ -151,7 +151,7 @@ function LoadedForm({
       edit={{
         hasCheckInOut: hasCheckInOut(reservation),
         deleteChangesStatistics: deleteChangesStatistics(reservation),
-        footer: createdByText(reservation, guests, today),
+        footer: auditTexts(reservation, guests, today),
         onDelete: remove,
       }}
       onClose={onClose}

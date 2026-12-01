@@ -16,16 +16,29 @@ export function deleteChangesStatistics(reservation: Reservation): boolean {
   return reservation.status === 'COMPLETED' || hasCheckInOut(reservation)
 }
 
+function whoAndWhen(who: string, instant: string, guests: Guest[], today: string): string {
+  const person = guests.find((guest) => guest.id === who)
+  const name = person ? guestName(person) : who
+  const { date, time } = instantToOslo(instant)
+  return `${name} ${formatDate(date, today)} kl. ${time}`
+}
+
 /**
- * "Opprettet av <name> <date>". `createdBy` is a guest id or `system`, which is not a guest: a
- * name that is not found is shown as it is. The date is the Oslo date of `createdTime`.
+ * The audit lines of a reservation: "Opprettet av <name> <date> kl. <time>" and, when it has been
+ * edited (`updatedTime` is null until then), "Endret av ...". `createdBy` and `updatedBy` are a guest id or `system`, which is not a
+ * guest: a name that is not found is shown as it is. Dates and times are Oslo time.
  *
  * @example
- * createdByText(reservation, guests, '2026-11-23') // 'Opprettet av Ola Nordmann man 1. juni'
+ * auditTexts(reservation, guests, '2026-11-23')
+ * // ['Opprettet av Ola Nordmann man 1. juni kl. 11:15', 'Endret av Kari Hansen tir 2. juni kl. 08:00']
  */
-export function createdByText(reservation: Reservation, guests: Guest[], today: string): string {
-  const creator = guests.find((guest) => guest.id === reservation.createdBy)
-  const name = creator ? guestName(creator) : reservation.createdBy
-  const date = formatDate(instantToOslo(reservation.createdTime).date, today)
-  return `Opprettet av ${name} ${date}`
+export function auditTexts(reservation: Reservation, guests: Guest[], today: string): string[] {
+  const lines = [
+    `Opprettet av ${whoAndWhen(reservation.createdBy, reservation.createdTime, guests, today)}`,
+  ]
+  const { updatedTime, updatedBy } = reservation
+  if (updatedTime && updatedBy) {
+    lines.push(`Endret av ${whoAndWhen(updatedBy, updatedTime, guests, today)}`)
+  }
+  return lines
 }

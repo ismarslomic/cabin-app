@@ -3,9 +3,9 @@ import {
   ActionsButton,
   ActionsGroup,
   ActionsLabel,
-  Block,
   BlockFooter,
-  Button,
+  List,
+  ListButton,
   Page,
 } from 'framework7-react'
 import { useEffect, useRef, useState } from 'react'
@@ -53,8 +53,8 @@ export interface ReservationFormEdit {
   hasCheckInOut: boolean
   /** Deleting changes statistics (the reservation is over, or has a check-in or check-out). */
   deleteChangesStatistics: boolean
-  /** "Opprettet av ...", under the guest list. */
-  footer: string
+  /** The audit lines ("Opprettet av ...", "Endret av ..."), below the delete button. */
+  footer: string[]
   /** Sends the delete request; same results as `onSubmit`. */
   onDelete: () => Promise<SubmitResult>
 }
@@ -257,18 +257,23 @@ export default function ReservationForm({
       />
       {edit && (
         <>
-          <BlockFooter>{edit.footer}</BlockFooter>
-          <Block>
-            <Button
+          {/* The same card button as "Fjern fra reservasjon" in the guest popup. */}
+          <List strong inset>
+            <ListButton
+              link="#"
               color="red"
-              disabled={submitting}
+              title="Slett reservasjon"
+              className={submitting ? 'disabled' : undefined}
               onClick={() => {
-                setConfirmingDelete(true)
+                if (!submitting) setConfirmingDelete(true)
               }}
-            >
-              Slett reservasjon
-            </Button>
-          </Block>
+            />
+          </List>
+          <BlockFooter>
+            {edit.footer.map((line, index) => (
+              <div key={index}>{line}</div>
+            ))}
+          </BlockFooter>
         </>
       )}
       <GuestPicker
