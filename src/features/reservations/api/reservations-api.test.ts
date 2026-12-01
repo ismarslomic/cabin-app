@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createReservation,
+  deleteReservation,
   fetchReservations,
+  getReservation,
+  updateReservation,
 } from '@/features/reservations/api/reservations-api.ts'
 import { ApiRequestError } from '@/shared/lib/api-error.ts'
 import { SessionExpiredError } from '@/shared/lib/http.ts'
@@ -60,5 +63,52 @@ describe('reservations api', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     await expect(createReservation(request)).rejects.toBeInstanceOf(SessionExpiredError)
+  })
+
+  it('reads one reservation and encodes an id that starts with an underscore', async () => {
+    fetchMock.mockResolvedValue(Response.json({ id: '_a/b', version: 3 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getReservation('_a/b')).resolves.toEqual({ id: '_a/b', version: 3 })
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/reservations/_a%2Fb')
+  })
+
+  it('puts the update as JSON to the encoded id', async () => {
+    fetchMock.mockResolvedValue(Response.json({ id: 'a' }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(updateReservation('_a', { ...request, version: 2 })).resolves.toBeUndefined()
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('/api/reservations/_a')
+    expect(init.method).toBe('PUT')
+    expect(new Headers(init.headers).get('Content-Type')).toBe('application/json')
+    expect(JSON.parse(init.body as string)).toEqual({ ...request, version: 2 })
+  })
+
+  it('deletes with the version as a query parameter', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(deleteReservation('_a', 4)).resolves.toBeUndefined()
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('/api/reservations/_a?version=4')
+    expect(init.method).toBe('DELETE')
+    expect(new Headers(init.headers).get('Accept')).toBe('application/json')
+  })
+
+  it.each([404, 412])('throws an ApiRequestError for %i', async (status) => {
+    // A new Response per call: a body can be read once.
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(Response.json({ code: 'X', message: 'x' }, { status })),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    for (const call of [
+      () => getReservation('a'),
+      () => updateReservation('a', { ...request, version: 1 }),
+      () => deleteReservation('a', 1),
+    ]) {
+      await expect(call()).rejects.toMatchObject({ name: 'ApiRequestError', status, code: 'X' })
+    }
   })
 })

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import type { Reservation } from '@/features/reservations/api/types.ts'
 import {
   buildCreateRequest,
+  buildUpdateRequest,
+  draftFromReservation,
   defaultGuests,
   initialPeriod,
   isSameGuests,
@@ -151,5 +154,130 @@ describe('normalizeGuestDates', () => {
     expect(normalizeGuestDates(guest('a', null, '2026-11-27'), period)).toEqual(
       guest('a', null, '2026-11-27'),
     )
+  })
+})
+
+const stored = (overrides: Partial<Reservation> = {}): Reservation =>
+  ({
+    id: '_r1',
+    version: 7,
+    startTime: '2026-12-04T15:00:00Z',
+    endTime: '2026-12-06T12:00:00Z',
+    guests: [
+      { guestId: 'z', firstName: 'Åse', lastName: 'X' },
+      { guestId: 'b', firstName: 'Bo', lastName: 'X', fromDate: '2026-12-05', toDate: null },
+      { guestId: 'a', firstName: 'Anna', lastName: 'X', toDate: '2026-12-05' },
+    ],
+    ...overrides,
+  }) as Reservation
+
+describe('draftFromReservation', () => {
+  it('reads the period as Oslo dates and times', () => {
+    expect(draftFromReservation(stored()).period).toEqual({
+      startDate: '2026-12-04',
+      endDate: '2026-12-06',
+      arrivalTime: '16:00',
+      departureTime: '13:00',
+    })
+  })
+
+  it('shows a legacy time before 02:00 on the Oslo date, which is the next day after UTC', () => {
+    const { period } = draftFromReservation(
+      stored({ startTime: '2026-12-03T23:30:00Z', endTime: '2026-12-06T00:30:00Z' }),
+    )
+    expect(period).toEqual({
+      startDate: '2026-12-04',
+      endDate: '2026-12-06',
+      arrivalTime: '00:30',
+      departureTime: '01:30',
+    })
+  })
+
+  it('copies the guests, with null for a missing date, sorted by first name', () => {
+    expect(draftFromReservation(stored()).guests).toEqual([
+      guest('a', null, '2026-12-05'),
+      guest('b', '2026-12-05', null),
+      guest('z'),
+    ])
+  })
+
+  it('sorts guests with the same first name by guest id', () => {
+    const { guests } = draftFromReservation(
+      stored({
+        guests: [
+          { guestId: 'y', firstName: 'Bo', lastName: '' },
+          { guestId: 'x', firstName: 'Bo', lastName: '' },
+        ],
+      }),
+    )
+    expect(guests.map((g) => g.guestId)).toEqual(['x', 'y'])
+  })
+})
+
+describe('buildUpdateRequest', () => {
+  it('sends the loaded instants, dates and version while the period is unchanged', () => {
+    // A legacy instant: seconds, and a time before 02:00 that does not round-trip.
+    const reservation = stored({
+      startTime: '2026-12-03T23:30:15Z',
+      endTime: '2026-12-06T12:00:30Z',
+    })
+    const { period, guests } = draftFromReservation(reservation)
+    const withEdit = [...guests, guest('n', '2026-12-05', null)]
+    expect(buildUpdateRequest(reservation, period, withEdit)).toEqual({
+      version: 7,
+      startTime: '2026-12-03T23:30:15Z',
+      endTime: '2026-12-06T12:00:30Z',
+      guests: [
+        { guestId: 'a', fromDate: null, toDate: '2026-12-05' },
+        { guestId: 'b', fromDate: '2026-12-05', toDate: null },
+        { guestId: 'z', fromDate: null, toDate: null },
+        { guestId: 'n', fromDate: '2026-12-05', toDate: null },
+      ],
+    })
+  })
+
+  it('does not normalise guest dates while the period is unchanged', () => {
+    // UTC dates of the loaded guests are compared with Oslo dates only for a changed period.
+    const reservation = stored({
+      startTime: '2026-12-03T23:30:00Z',
+      guests: [{ guestId: 'a', firstName: 'A', lastName: '', fromDate: '2026-12-04' }],
+    } as Partial<Reservation>)
+    const { period, guests } = draftFromReservation(reservation)
+    expect(buildUpdateRequest(reservation, period, guests).guests).toEqual([
+      { guestId: 'a', fromDate: '2026-12-04', toDate: null },
+    ])
+  })
+
+  it('rebuilds the instants and normalises guest dates when the period changed', () => {
+    const reservation = stored()
+    const { guests } = draftFromReservation(reservation)
+    const period = {
+      startDate: '2026-12-05',
+      endDate: '2026-12-07',
+      arrivalTime: '15:00',
+      departureTime: '12:00',
+    }
+    expect(
+      buildUpdateRequest(reservation, period, [guest('n', '2026-12-05', '2026-12-06'), ...guests]),
+    ).toEqual({
+      version: 7,
+      startTime: '2026-12-05T14:00:00Z',
+      endTime: '2026-12-07T11:00:00Z',
+      guests: [
+        { guestId: 'n', fromDate: null, toDate: '2026-12-06' },
+        { guestId: 'a', fromDate: null, toDate: '2026-12-05' },
+        // Its own arrival equals the new first day: the same as the group's.
+        { guestId: 'b', fromDate: null, toDate: null },
+        { guestId: 'z', fromDate: null, toDate: null },
+      ],
+    })
+  })
+
+  it('rebuilds the instants when only a time changed', () => {
+    const reservation = stored()
+    const { period, guests } = draftFromReservation(reservation)
+    const request = buildUpdateRequest(reservation, { ...period, arrivalTime: '17:00' }, guests)
+    expect(request.startTime).toBe('2026-12-04T16:00:00Z')
+    expect(request.endTime).toBe('2026-12-06T12:00:00Z')
   })
 })

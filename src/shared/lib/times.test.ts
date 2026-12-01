@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isTimeBefore, isTimeOfDay, osloToInstant } from '@/shared/lib/times.ts'
+import { instantToOslo, isTimeBefore, isTimeOfDay, osloToInstant } from '@/shared/lib/times.ts'
 
 describe('osloToInstant', () => {
   it('converts Oslo times to UTC in winter and summer', () => {
@@ -31,5 +31,33 @@ describe('isTimeBefore', () => {
     expect(isTimeBefore('01:59', '02:00')).toBe(true)
     expect(isTimeBefore('02:00', '02:00')).toBe(false)
     expect(isTimeBefore('13:00', '02:00')).toBe(false)
+  })
+})
+
+describe('instantToOslo', () => {
+  it('converts UTC instants to Oslo in winter and summer', () => {
+    expect(instantToOslo('2026-01-10T15:00:00Z')).toEqual({ date: '2026-01-10', time: '16:00' })
+    expect(instantToOslo('2026-07-10T14:00:00Z')).toEqual({ date: '2026-07-10', time: '16:00' })
+  })
+
+  it('moves to the next Oslo day after 23:00 UTC (winter) and 22:00 UTC (summer)', () => {
+    expect(instantToOslo('2026-03-28T23:30:00Z')).toEqual({ date: '2026-03-29', time: '00:30' })
+    expect(instantToOslo('2026-07-10T22:30:00Z')).toEqual({ date: '2026-07-11', time: '00:30' })
+  })
+
+  it('reads a time between 00:00 and 02:00 in Oslo', () => {
+    expect(instantToOslo('2026-01-09T23:30:00Z')).toEqual({ date: '2026-01-10', time: '00:30' })
+    expect(instantToOslo('2026-01-10T00:59:00Z')).toEqual({ date: '2026-01-10', time: '01:59' })
+  })
+
+  it('handles the day the clocks go back', () => {
+    // 00:30Z is 02:30 CEST; 01:30Z is 02:30 CET: the same wall-clock time twice.
+    expect(instantToOslo('2026-10-25T00:30:00Z')).toEqual({ date: '2026-10-25', time: '02:30' })
+    expect(instantToOslo('2026-10-25T01:30:00Z')).toEqual({ date: '2026-10-25', time: '02:30' })
+  })
+
+  it('drops the seconds, so the instant does not round-trip', () => {
+    const { date, time } = instantToOslo('2026-01-10T15:00:42Z')
+    expect(osloToInstant(date, time)).toBe('2026-01-10T15:00:00Z')
   })
 })

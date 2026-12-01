@@ -9,6 +9,7 @@ import {
   SwipeoutButton,
 } from 'framework7-react'
 import { CircleAlert, CirclePlus, Trash2, TriangleAlert, X } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import '@/features/reservations/components/GuestsSection.css'
 import { Avatar } from '@/features/profile/index.ts'
 import type { Guest } from '@/features/reservations/api/types.ts'
@@ -51,6 +52,12 @@ export default function GuestsSection({
   onDismissResetNote,
 }: GuestsSectionProps) {
   const byId = new Map(guests.map((guest) => [guest.id, guest]))
+  // A failure of the save or the delete may come while the user is further down the page.
+  const errorRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    // `scrollIntoView` is missing in jsdom (the tests), hence the optional call.
+    if (submitError) errorRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+  }, [submitError])
   // A reservation needs at least one guest.
   const canRemove = draftGuests.length > 1
   const canAdd = draftGuests.length < MAX_GUESTS
@@ -126,7 +133,7 @@ export default function GuestsSection({
       </List>
       {!canAdd && <Block>En reservasjon kan ha opptil {MAX_GUESTS} gjester.</Block>}
       {submitError && (
-        <div role="alert">
+        <div role="alert" ref={errorRef}>
           <Block className="text-color-red flow-message">
             <CircleAlert size={16} aria-hidden="true" />
             <span>{submitError}</span>

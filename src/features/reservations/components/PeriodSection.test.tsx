@@ -60,6 +60,25 @@ describe('PeriodSection', () => {
     expect(screen.getByText('2 netter')).toBeInTheDocument()
   })
 
+  it('hides the quick picks when asked, for an edited reservation', async () => {
+    renderWithF7(
+      <Page>
+        <PeriodSection
+          period={weekend}
+          today={TODAY}
+          reservations={[]}
+          showQuickPicks={false}
+          onChange={vi.fn()}
+        />
+      </Page>,
+    )
+
+    expect(await screen.findByText('Datoer')).toBeInTheDocument()
+    expect(screen.queryByText('Hurtigvalg')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Neste helg' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Ankomst kl.')).toHaveValue('16:00')
+  })
+
   it('reports a quick pick as a new period, keeping the times', async () => {
     const { onChange } = renderSection({ ...weekend, arrivalTime: '18:30' })
 

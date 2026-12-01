@@ -12,8 +12,10 @@ import { pickHero } from '@/features/home/components/heroes.ts'
 import { ProfileNavRight } from '@/features/profile/index.ts'
 import {
   currentStatusText,
+  EditReservationPopup,
   NewReservationPopup,
   nextStatusText,
+  useCanEditReservation,
 } from '@/features/reservations/index.ts'
 import AppPage from '@/shared/ui/AppPage.tsx'
 import './HomePage.css'
@@ -26,6 +28,16 @@ export default function HomePage() {
   const openReservation = () => {
     setReserving(true)
   }
+  // The id stays while the popup closes, so its content does not change during the slide away.
+  const [editingId, setEditingId] = useState<string>()
+  const [editing, setEditing] = useState(false)
+  const canEdit = useCanEditReservation()
+  const editReservation = canEdit
+    ? (reservationId: string) => {
+        setEditingId(reservationId)
+        setEditing(true)
+      }
+    : undefined
 
   return (
     <AppPage
@@ -63,6 +75,8 @@ export default function HomePage() {
         <>
           {state.live.currentReservation && (
             <ReservationCard
+              reservationId={state.live.currentReservation.reservationId}
+              onEdit={editReservation}
               title="Gjeldende besøk"
               kind="current"
               startDate={state.live.currentReservation.startDate}
@@ -74,6 +88,8 @@ export default function HomePage() {
           )}
           {state.live.nextReservation && (
             <ReservationCard
+              reservationId={state.live.nextReservation.reservationId}
+              onEdit={editReservation}
               title="Neste besøk"
               kind="next"
               startDate={state.live.nextReservation.startDate}
@@ -107,6 +123,18 @@ export default function HomePage() {
         }}
         onClose={() => {
           setReserving(false)
+        }}
+      />
+      <EditReservationPopup
+        opened={editing}
+        // Never read while closed: the editor is mounted only while it is open.
+        reservationId={editingId ?? ''}
+        onChanged={() => {
+          // Saved, deleted or gone: the current and next visit may be different now.
+          void reload()
+        }}
+        onClose={() => {
+          setEditing(false)
         }}
       />
     </AppPage>

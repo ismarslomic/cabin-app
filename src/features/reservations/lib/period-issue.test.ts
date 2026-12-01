@@ -36,4 +36,36 @@ describe('periodIssueText', () => {
     expect(periodIssueText(early, TODAY, [])).toBe('Velg et tidspunkt mellom 02:00 og 23:59.')
     expect(periodIssueText(early, TODAY, booked)).toContain('overlapper')
   })
+
+  describe('while the period is unchanged', () => {
+    const legacy: DraftPeriod = {
+      startDate: '2026-12-01',
+      endDate: '2027-02-15',
+      arrivalTime: '01:00',
+      departureTime: '13:00',
+    }
+
+    it('skips the range rules and the time of day', () => {
+      expect(periodIssueText(legacy, TODAY, [])).toBeDefined()
+      expect(periodIssueText(legacy, TODAY, [], undefined, legacy)).toBeUndefined()
+    })
+
+    it('still reports an overlap and an end before the start', () => {
+      const overlapping = [
+        { id: 'r1', startTime: '2026-12-10T15:00:00Z', endTime: '2026-12-12T12:00:00Z' },
+      ] as Reservation[]
+      expect(periodIssueText(legacy, TODAY, overlapping, undefined, legacy)).toContain('overlapper')
+      const backwards = { ...legacy, endDate: '2026-11-30' }
+      expect(periodIssueText(backwards, TODAY, [], undefined, backwards)).toContain('etter')
+    })
+
+    it('still shows a problem the server reported', () => {
+      expect(periodIssueText(legacy, TODAY, [], 'OVERLAP', legacy)).toContain('overlapper')
+    })
+
+    it('applies every rule again once the period differs', () => {
+      const changed = { ...legacy, arrivalTime: '16:00' }
+      expect(periodIssueText(changed, TODAY, [], undefined, legacy)).toContain('60 netter')
+    })
+  })
 })

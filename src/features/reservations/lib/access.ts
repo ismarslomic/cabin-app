@@ -11,3 +11,13 @@ type AppRole = components['schemas']['MeResponse']['role']
 export function canCreateReservation(role: AppRole): boolean {
   return role === 'ADMIN' || role === 'FAMILY_USER'
 }
+
+/**
+ * Whether a role may edit and delete any reservation (the API answers 403 for a guest user).
+ *
+ * @example
+ * canEditReservation('GUEST_USER') // false
+ */
+export function canEditReservation(role: AppRole): boolean {
+  return role === 'ADMIN' || role === 'FAMILY_USER'
+}

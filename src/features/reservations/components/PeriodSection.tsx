@@ -22,6 +22,8 @@ interface PeriodSectionProps {
   reservations: Reservation[]
   /** What is wrong with the period, shown under the card (see `periodIssueText`). */
   message?: string
+  /** Hurtigvalg is for a new reservation; an edited one has its dates already. Default: shown. */
+  showQuickPicks?: boolean
   onChange: (period: DraftPeriod) => void
 }
 
@@ -80,6 +82,7 @@ export default function PeriodSection({
   today,
   reservations,
   message,
+  showQuickPicks = true,
   onChange,
 }: PeriodSectionProps) {
   const { startDate, endDate, arrivalTime, departureTime } = period
@@ -125,23 +128,27 @@ export default function PeriodSection({
 
   return (
     <>
-      <BlockTitle>Hurtigvalg</BlockTitle>
-      <Block>
-        <Segmented strong tag="p" className="period-quick-picks">
-          {picks.map((pick) => (
-            <Button
-              key={pick.id}
-              active={pick.start === startDate && pick.end === endDate}
-              onClick={() => {
-                onChange({ ...period, startDate: pick.start, endDate: pick.end })
-              }}
-            >
-              {pick.label}
-            </Button>
-          ))}
-        </Segmented>
-      </Block>
-      <BlockTitle>Eller velg datoer</BlockTitle>
+      {showQuickPicks && (
+        <>
+          <BlockTitle>Hurtigvalg</BlockTitle>
+          <Block>
+            <Segmented strong tag="p" className="period-quick-picks">
+              {picks.map((pick) => (
+                <Button
+                  key={pick.id}
+                  active={pick.start === startDate && pick.end === endDate}
+                  onClick={() => {
+                    onChange({ ...period, startDate: pick.start, endDate: pick.end })
+                  }}
+                >
+                  {pick.label}
+                </Button>
+              ))}
+            </Segmented>
+          </Block>
+        </>
+      )}
+      <BlockTitle>{showQuickPicks ? 'Eller velg datoer' : 'Datoer'}</BlockTitle>
       <List strong inset dividersIos>
         {renderStayRow({
           title: 'Ankomst',

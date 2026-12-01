@@ -83,6 +83,15 @@ describe('periodProblem', () => {
     expect(periodProblem('2026-01-02', '2026-01-04', today, [])).toBeNull()
   })
 
+  it('skips only the range rules on request', () => {
+    const skip = { skipRangeRules: true }
+    expect(periodProblem('2026-12-01', '2027-01-31', today, [], skip)).toBeNull()
+    expect(periodProblem('2028-11-22', '2028-11-24', today, [], skip)).toBeNull()
+    expect(periodProblem('2026-11-28', '2026-11-27', today, [], skip)).toBe('END_BEFORE_START')
+    const existing = [reservation('2026-12-10', '2026-12-12')]
+    expect(periodProblem('2026-12-09', '2026-12-13', today, existing, skip)).toBe('OVERLAP')
+  })
+
   it('reports an overlap', () => {
     expect(
       periodProblem('2026-12-09', '2026-12-13', today, [reservation('2026-12-10', '2026-12-12')]),

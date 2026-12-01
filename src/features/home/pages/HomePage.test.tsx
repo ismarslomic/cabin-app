@@ -9,7 +9,7 @@ import type {
   LiveStats,
   ReservationGuest,
 } from '@/features/home/api/stats-api.ts'
-import { resetProfileStore } from '@/features/profile/api/profile-store.ts'
+import { loadProfile, resetProfileStore } from '@/features/profile/api/profile-store.ts'
 import { reloadForLogin } from '@/shared/lib/http.ts'
 import { resetFailureFeedback } from '@/shared/ui/failure-feedback.ts'
 
@@ -39,6 +39,7 @@ const empty: LiveStats = {
 }
 
 const current = {
+  reservationId: 'a3f9c2e17b4d4e5f8a1b2c3d4e5f6a7b',
   startDate: '2026-11-01',
   endDate: '2026-11-03',
   remainingNights: 1,
@@ -48,6 +49,7 @@ const current = {
 }
 
 const next = {
+  reservationId: 'b4a0d3f28c5e5f6a9b2c3d4e5f6a7b8c',
   startDate: '2026-11-10',
   endDate: '2026-11-12',
   daysUntil: 8,
@@ -149,6 +151,8 @@ describe('HomePage', () => {
     vi.unstubAllEnvs()
     resetProfileStore()
     resetFailureFeedback()
+    // A dialog a test left open (the no-access alert) would keep the next one from opening.
+    f7.dialog.close()
   })
 
   it('uses today in Oslo, not the phone date, to dim guests who have left', async () => {
@@ -350,5 +354,213 @@ describe('HomePage', () => {
     expect(heroImage()).not.toBe(before)
     expect(done).toHaveBeenCalled()
     expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThan(callsBefore)
+  })
+
+  describe('editing a reservation', () => {
+    const stored = {
+      id: next.reservationId,
+      version: 1,
+      startTime: '2026-11-10T15:00:00Z',
+      endTime: '2026-11-12T12:00:00Z',
+      status: 'UPCOMING',
+      guests: [
+        { guestId: 'g1', firstName: 'Kari', lastName: 'Test' },
+        { guestId: 'g2', firstName: 'Ola', lastName: 'Test' },
+      ],
+      createdTime: '2026-06-01T09:15:00Z',
+      createdBy: 'g1',
+    }
+    const allGuests = [
+      { id: 'g1', firstName: 'Kari', lastName: 'Test', isFamily: true },
+      { id: 'g2', firstName: 'Ola', lastName: 'Test', isFamily: true },
+    ]
+
+    interface EditorStub {
+      role?: 'ADMIN' | 'FAMILY_USER' | 'GUEST_USER'
+      live?: Partial<LiveStats>
+      reservation?: (id: string) => Response
+      put?: () => Response
+      del?: () => Response
+    }
+
+    // The Home stats plus what the editor loads and sends, for any reservation id.
+    function stubEditor({
+      role = 'FAMILY_USER',
+      live = { nextReservation: next },
+      reservation = (id) => Response.json({ ...stored, id }),
+      put = () => Response.json(stored),
+      del = () => new Response(null, { status: 204 }),
+    }: EditorStub = {}) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+          const url = typeof input === 'string' ? input : ''
+          const match = /^\/api\/reservations\/([^/?]+)(\?.*)?$/.exec(url)
+          if (url === '/api/stats') return Promise.resolve(Response.json({ ...empty, ...live }))
+          if (url === '/api/stats/current-year') return Promise.resolve(Response.json(year))
+          if (url === '/api/me') return Promise.resolve(Response.json({ id: 'g1', role }))
+          if (url === '/api/guests') return Promise.resolve(Response.json(allGuests))
+          if (match?.[1] && init?.method === 'PUT') return Promise.resolve(put())
+          if (match?.[1] && init?.method === 'DELETE') return Promise.resolve(del())
+          if (match?.[1]) return Promise.resolve(reservation(match[1]))
+          if (url.startsWith('/api/reservations?')) return Promise.resolve(Response.json([]))
+          return Promise.reject(new TypeError('Failed to fetch'))
+        }),
+      )
+    }
+
+    // The editor loads one reservation by id; the list of booked days has a query string.
+    const byIdCalls = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.map((call) => call[0] as string)
+        .filter((url) => url.startsWith('/api/reservations/'))
+
+    const statsCalls = () =>
+      vi.mocked(fetch).mock.calls.filter((call) => call[0] === '/api/stats').length
+
+    const nextCard = () => screen.findByRole('link', { name: /Neste besøk/ })
+
+    it('opens the editor for the reservation when its card is tapped', async () => {
+      stubEditor()
+      const user = userEvent.setup()
+      renderApp()
+      const card = await nextCard()
+      // The editor is not loaded (and has no id to load) until a card is tapped.
+      expect(byIdCalls()).toEqual([])
+
+      await user.click(card)
+
+      expect(await screen.findByText('Rediger reservasjon')).toBeInTheDocument()
+      expect(fetch).toHaveBeenCalledWith(
+        `/api/reservations/${next.reservationId}`,
+        expect.anything(),
+      )
+      expect(await screen.findByText('Gjester (2)')).toBeInTheDocument()
+    })
+
+    it('makes the card tappable for an admin', async () => {
+      stubEditor({ role: 'ADMIN' })
+      renderApp()
+
+      expect(await nextCard()).toBeInTheDocument()
+    })
+
+    it('opens the editor for the current visit with its own reservation id', async () => {
+      stubEditor({ live: { isOccupied: true, currentReservation: current, nextReservation: next } })
+      const user = userEvent.setup()
+      renderApp()
+
+      await user.click(await screen.findByRole('link', { name: /Gjeldende besøk/ }))
+
+      expect(await screen.findByText('Gjester (2)')).toBeInTheDocument()
+      // StrictMode runs the effect twice: the same request, never one for the next visit.
+      expect(new Set(byIdCalls())).toEqual(new Set([`/api/reservations/${current.reservationId}`]))
+    })
+
+    it('leaves the card as plain text for a guest user', async () => {
+      stubEditor({ role: 'GUEST_USER' })
+      renderApp()
+      await loaded()
+
+      await screen.findByText('Om 8 dager')
+      // Wait until the profile is in the store, or the card is plain only because it is loading.
+      await act(async () => {
+        await loadProfile()
+      })
+      expect(screen.queryByRole('link', { name: /Neste besøk/ })).not.toBeInTheDocument()
+    })
+
+    it('leaves the card as plain text until the profile is known', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((input: RequestInfo | URL) => {
+          const url = typeof input === 'string' ? input : ''
+          if (url === '/api/me') return new Promise<Response>(() => undefined)
+          if (url === '/api/stats') {
+            return Promise.resolve(Response.json({ ...empty, nextReservation: next }))
+          }
+          return Promise.resolve(Response.json(year))
+        }),
+      )
+      renderApp()
+      await loaded()
+
+      expect(await screen.findByText('Om 8 dager')).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: /Neste besøk/ })).not.toBeInTheDocument()
+    })
+
+    it('fetches the stats again after a save', async () => {
+      stubEditor()
+      const user = userEvent.setup()
+      renderApp()
+      await user.click(await nextCard())
+      await screen.findByText('Gjester (2)')
+      const before = statsCalls()
+
+      const row = screen.getByText('Ola Test').closest('li') as HTMLElement
+      await user.click(within(row).getByRole('link', { name: 'Fjern gjest' }))
+      await user.click(screen.getByRole('link', { name: 'Lagre' }))
+
+      await waitFor(() => {
+        expect(statsCalls()).toBeGreaterThan(before)
+      })
+    })
+
+    it('fetches the stats again after a delete', async () => {
+      stubEditor()
+      const user = userEvent.setup()
+      renderApp()
+      await user.click(await nextCard())
+      await screen.findByText('Gjester (2)')
+      const before = statsCalls()
+
+      await user.click(screen.getByRole('link', { name: 'Slett reservasjon' }))
+      await user.click(await screen.findByText('Slett'))
+
+      await waitFor(() => {
+        expect(statsCalls()).toBeGreaterThan(before)
+      })
+    })
+
+    it('fetches the stats again when the reservation turns out to be gone', async () => {
+      stubEditor({
+        reservation: () => Response.json({ code: 'NOT_FOUND', message: 'x' }, { status: 404 }),
+      })
+      const user = userEvent.setup()
+      renderApp()
+      await user.click(await nextCard())
+      const before = statsCalls()
+
+      expect(await screen.findByText('Reservasjonen finnes ikke lenger.')).toBeInTheDocument()
+      await user.click(screen.getByText('OK'))
+
+      await waitFor(() => {
+        expect(statsCalls()).toBeGreaterThan(before)
+      })
+    })
+
+    it('does not fetch the stats again when the editor is closed without a change', async () => {
+      stubEditor()
+      const user = userEvent.setup()
+      renderApp()
+      await user.click(await nextCard())
+      await screen.findByText('Gjester (2)')
+      const before = statsCalls()
+      const byIdBefore = byIdCalls().length
+      expect(document.querySelector('.popup.modal-in')).not.toBeNull()
+
+      await user.click(screen.getByRole('link', { name: 'Avbryt' }))
+      await waitFor(() => {
+        expect(document.querySelector('.popup.modal-in')).toBeNull()
+      })
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+
+      expect(statsCalls()).toBe(before)
+      // The closed editor does not load anything (it has no id of its own to load).
+      expect(byIdCalls()).toHaveLength(byIdBefore)
+    })
   })
 })
