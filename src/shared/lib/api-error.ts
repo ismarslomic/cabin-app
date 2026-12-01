@@ -68,3 +68,14 @@ export function classifyFailure(error: unknown): Failure {
   if (error.status === 403) return { kind: 'forbidden' }
   return { kind: 'api', status: error.status, code: error.code }
 }
+
+/**
+ * Whether a failure is an API answer with this HTTP status (a feature reads the statuses that are
+ * its own, such as `404` for a missing reservation or `412` for a version conflict).
+ *
+ * @example
+ * hasApiStatus(classifyFailure(new ApiRequestError(404)), 404) // true
+ */
+export function hasApiStatus(failure: Failure, status: number): boolean {
+  return failure.kind === 'api' && failure.status === status
+}

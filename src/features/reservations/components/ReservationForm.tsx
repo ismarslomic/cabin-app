@@ -1,4 +1,13 @@
-import { Actions, ActionsButton, ActionsGroup, ActionsLabel, Page } from 'framework7-react'
+import {
+  Actions,
+  ActionsButton,
+  ActionsGroup,
+  ActionsLabel,
+  Block,
+  BlockFooter,
+  Button,
+  Page,
+} from 'framework7-react'
 import { useEffect, useRef, useState } from 'react'
 import type { PeriodProblem, SaveFailure } from '@/features/reservations/api/error-texts.ts'
 import type { Guest, Reservation } from '@/features/reservations/api/types.ts'
@@ -24,6 +33,10 @@ import ModalNavbar from '@/shared/ui/ModalNavbar.tsx'
 export type SubmitResult =
   /** The request went through; the wrapper has reported it, the form closes. */
   | { status: 'saved' }
+  /** The wrapper dealt with the failure itself (for example an alert); the form only unlocks. */
+  | { status: 'handled' }
+  /** A text to show under the guest list (a failure that `describeFailure` does not cover). */
+  | { status: 'rejected'; text: string }
   /** A failure for the form: the app-wide handling first, then where the user can fix it. */
   | { status: 'failed'; failure: Failure }
 
@@ -32,6 +45,18 @@ export interface ReservationFormTexts {
   confirmLabel: string
   cancelTitle: string
   cancelBody: string
+}
+
+/** What only an edit has. Its absence means a new reservation; `initialPeriod`/`initialGuests` are the loaded ones. */
+export interface ReservationFormEdit {
+  /** The reservation has a check-in or check-out: changing the times makes the server derive them again. */
+  hasCheckInOut: boolean
+  /** Deleting changes statistics (the reservation is over, or has a check-in or check-out). */
+  deleteChangesStatistics: boolean
+  /** "Opprettet av ...", under the guest list. */
+  footer: string
+  /** Sends the delete request; same results as `onSubmit`. */
+  onDelete: () => Promise<SubmitResult>
 }
 
 interface ReservationFormProps {
@@ -46,6 +71,8 @@ interface ReservationFormProps {
   onSubmit: (period: DraftPeriod, guests: DraftGuest[]) => Promise<SubmitResult>
   /** Maps a failure that is not handled for the whole app to a period problem or a text. */
   describeFailure: (failure: Failure) => SaveFailure
+  /** Makes it the form of an existing reservation: no quick picks, the loaded period is exempt from the range rules, a note, the footer and a delete button. */
+  edit?: ReservationFormEdit
   onClose: () => void
 }
 
@@ -60,6 +87,7 @@ export default function ReservationForm({
   texts,
   onSubmit,
   describeFailure,
+  edit,
   onClose,
 }: ReservationFormProps) {
   const [period, setPeriod] = useState(initial)
@@ -72,7 +100,10 @@ export default function ReservationForm({
   const [removingGuestId, setRemovingGuestId] = useState<string | null>(null)
   const [picking, setPicking] = useState(false)
   const [confirmingCancel, setConfirmingCancel] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  // What is being sent: only a save shows the preloader on the check.
+  const [sendingKind, setSendingKind] = useState<'save' | 'delete'>('save')
   const [submitError, setSubmitError] = useState<string>()
   const [serverProblem, setServerProblem] = useState<PeriodProblem>()
   // A request can outlive the flow (the popup was closed meanwhile): then it must not touch the UI.
@@ -133,14 +164,16 @@ export default function ReservationForm({
     }
   }
 
-  const submit = async () => {
+  // Sends the save or the delete. One `sending` for both, so they never run together.
+  const send = async (kind: 'save' | 'delete', action: () => Promise<SubmitResult>) => {
     // A ref, not the state: two taps before the next render must not send twice.
     if (sending.current) return
     sending.current = true
+    setSendingKind(kind)
     setSubmitting(true)
     setSubmitError(undefined)
 
-    const result = await onSubmit(period, draftGuests)
+    const result = await action()
 
     if (result.status === 'saved') {
       // The wrapper has reported it, but a popup opened since is not ours to close.
@@ -151,15 +184,29 @@ export default function ReservationForm({
     sending.current = false
     // The flow may be gone (popup closed meanwhile): then there is no UI to update.
     if (!alive.current) return
-    const handled = handleCommonFailure(result.failure, {
-      networkToast: true,
-      onForbiddenDismissed: onClose,
-    })
-    if (!handled) showFailure(result.failure)
+    if (result.status === 'rejected') {
+      setSubmitError(result.text)
+    } else if (result.status === 'failed') {
+      const handled = handleCommonFailure(result.failure, {
+        networkToast: true,
+        onForbiddenDismissed: onClose,
+      })
+      if (!handled) showFailure(result.failure)
+    }
     setSubmitting(false)
   }
 
-  const periodIssue = periodIssueText(period, today, reservations, serverProblem)
+  const submit = () => send('save', () => onSubmit(period, draftGuests))
+
+  // While an edited period is the loaded one, the rules the API checks only for a change are skipped.
+  const periodIssue = periodIssueText(
+    period,
+    today,
+    reservations,
+    serverProblem,
+    edit ? initial : undefined,
+  )
+  const timesChanged = !isSamePeriod(period, initial)
   const openGuest =
     openGuestId === null ? undefined : draftGuests.find((guest) => guest.guestId === openGuestId)
 
@@ -172,8 +219,8 @@ export default function ReservationForm({
         closeDisabled={submitting}
         confirm={{
           label: texts.confirmLabel,
-          disabled: periodIssue !== undefined,
-          busy: submitting,
+          disabled: periodIssue !== undefined || (edit !== undefined && !isChanged) || submitting,
+          busy: submitting && sendingKind === 'save',
           onClick: () => {
             void submit()
           },
@@ -184,8 +231,14 @@ export default function ReservationForm({
         today={today}
         reservations={reservations}
         message={periodIssue}
+        showQuickPicks={!edit}
         onChange={changePeriod}
       />
+      {edit?.hasCheckInOut && timesChanged && (
+        <div role="status">
+          <BlockFooter>Innsjekk og utsjekk beregnes på nytt</BlockFooter>
+        </div>
+      )}
       <GuestsSection
         guests={guests}
         draftGuests={draftGuests}
@@ -202,6 +255,22 @@ export default function ReservationForm({
           setPicking(true)
         }}
       />
+      {edit && (
+        <>
+          <BlockFooter>{edit.footer}</BlockFooter>
+          <Block>
+            <Button
+              color="red"
+              disabled={submitting}
+              onClick={() => {
+                setConfirmingDelete(true)
+              }}
+            >
+              Slett reservasjon
+            </Button>
+          </Block>
+        </>
+      )}
       <GuestPicker
         opened={picking}
         available={guestsToAdd(guests, draftGuests)}
@@ -251,6 +320,36 @@ export default function ReservationForm({
           <ActionsButton className="flow-actions-safe">Fortsett å redigere</ActionsButton>
         </ActionsGroup>
       </Actions>
+      {edit && (
+        <Actions
+          className="flow-actions"
+          opened={confirmingDelete}
+          onActionsClosed={() => {
+            setConfirmingDelete(false)
+          }}
+        >
+          <ActionsGroup>
+            <ActionsLabel>
+              <strong>Slette reservasjonen?</strong>
+              <span>Reservasjonen blir slettet.</span>
+              {edit.deleteChangesStatistics && (
+                <span>Statistikken endres, og det kan ikke angres.</span>
+              )}
+            </ActionsLabel>
+            <ActionsButton
+              color="red"
+              onClick={() => {
+                void send('delete', edit.onDelete)
+              }}
+            >
+              Slett
+            </ActionsButton>
+          </ActionsGroup>
+          <ActionsGroup>
+            <ActionsButton className="flow-actions-safe">Behold reservasjonen</ActionsButton>
+          </ActionsGroup>
+        </Actions>
+      )}
     </Page>
   )
 }

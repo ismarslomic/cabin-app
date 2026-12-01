@@ -3,6 +3,7 @@ import {
   ApiRequestError,
   classifyFailure,
   ensureOk,
+  hasApiStatus,
   readApiErrorCode,
 } from '@/shared/lib/api-error.ts'
 import { SessionExpiredError } from '@/shared/lib/http.ts'
@@ -51,5 +52,14 @@ describe('classifyFailure', () => {
     [new TypeError('Failed to fetch'), { kind: 'network' }],
   ])('sorts %s', (error, failure) => {
     expect(classifyFailure(error)).toEqual(failure)
+  })
+})
+
+describe('hasApiStatus', () => {
+  it('is true only for an API answer with that status', () => {
+    expect(hasApiStatus(classifyFailure(new ApiRequestError(404)), 404)).toBe(true)
+    expect(hasApiStatus(classifyFailure(new ApiRequestError(412)), 404)).toBe(false)
+    expect(hasApiStatus(classifyFailure(new TypeError('offline')), 404)).toBe(false)
+    expect(hasApiStatus(classifyFailure(new ApiRequestError(403)), 403)).toBe(false)
   })
 })

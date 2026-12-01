@@ -1,23 +1,70 @@
 import { useCallback, useEffect, useEffectEvent, useState } from 'react'
 import { loadGuests } from '@/features/reservations/api/guests-api.ts'
-import { fetchReservations } from '@/features/reservations/api/reservations-api.ts'
+import { fetchReservations, getReservation } from '@/features/reservations/api/reservations-api.ts'
 import type { Guest, Reservation } from '@/features/reservations/api/types.ts'
 import { maxDate } from '@/features/reservations/lib/period.ts'
+import { classifyFailure, hasApiStatus } from '@/shared/lib/api-error.ts'
 import { addDays } from '@/shared/lib/dates.ts'
 import { handleLoadFailure } from '@/shared/ui/failure-feedback.ts'
 
 export type ReservationFlowData =
   | { status: 'loading' }
   | { status: 'error' }
-  | { status: 'ready'; reservations: Reservation[]; guests: Guest[] }
+  /** The reservation to edit does not exist (any more). */
+  | { status: 'gone' }
+  | {
+      status: 'ready'
+      /** The booked days: for an edit without the reservation itself. */
+      reservations: Reservation[]
+      guests: Guest[]
+      /** The reservation to edit, with its `version`; only when the hook got a `reservationId`. */
+      reservation?: Reservation
+    }
+
+async function load(
+  today: string,
+  reservationId: string | undefined,
+): Promise<ReservationFlowData> {
+  // `to` is exclusive: the day after the last date the picker allows.
+  const to = addDays(maxDate(today), 1)
+  if (reservationId === undefined) {
+    const [reservations, guests] = await Promise.all([fetchReservations(today, to), loadGuests()])
+    return { status: 'ready', reservations, guests }
+  }
+
+  // The reservation first: it may have started before today, and its start decides how far back the
+  // booked days go. The guests load meanwhile. A 404 here means it is gone; on the list it is an error.
+  const [reservation, guests] = await Promise.all([
+    getReservation(reservationId).catch((error: unknown) => {
+      if (hasApiStatus(classifyFailure(error), 404)) return null
+      throw error
+    }),
+    loadGuests(),
+  ])
+  if (reservation === null) return { status: 'gone' }
+  const startDate = reservation.startTime.slice(0, 10)
+  const others = await fetchReservations(startDate < today ? startDate : today, to)
+  return {
+    status: 'ready',
+    reservations: others.filter((other) => other.id !== reservation.id),
+    guests,
+    reservation,
+  }
+}
 
 /**
  * What the flow needs when it opens: the coming reservations, to show booked days, from `today`
- * (the same day the flow uses for its quick picks), and all guests. `reload` is the retry after an
- * error. A session or access problem is handled for the whole app; `onForbiddenDismissed` runs
+ * (the same day the flow uses for its quick picks), and all guests. With a `reservationId` (an
+ * edit) it also loads that reservation by id, always fresh, and leaves it out of the booked days;
+ * the booked days then start at its first day if that is before today. `reload` is the retry after
+ * an error. A session or access problem is handled for the whole app; `onForbiddenDismissed` runs
  * when the user has read the no-access alert.
  */
-export function useReservationFlowData(today: string, onForbiddenDismissed: () => void) {
+export function useReservationFlowData(
+  today: string,
+  onForbiddenDismissed: () => void,
+  reservationId?: string,
+) {
   const [data, setData] = useState<ReservationFlowData>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
 
@@ -27,11 +74,9 @@ export function useReservationFlowData(today: string, onForbiddenDismissed: () =
 
   useEffect(() => {
     let active = true
-    // `to` is exclusive: the day after the last date the picker allows.
-    const to = addDays(maxDate(today), 1)
-    void Promise.all([fetchReservations(today, to), loadGuests()])
-      .then(([reservations, guests]) => {
-        if (active) setData({ status: 'ready', reservations, guests })
+    void load(today, reservationId)
+      .then((loaded) => {
+        if (active) setData(loaded)
       })
       .catch((error: unknown) => {
         if (!active) return
@@ -41,7 +86,7 @@ export function useReservationFlowData(today: string, onForbiddenDismissed: () =
     return () => {
       active = false
     }
-  }, [today, attempt])
+  }, [today, reservationId, attempt])
 
   const reload = useCallback(() => {
     setData({ status: 'loading' })
