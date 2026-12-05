@@ -345,15 +345,15 @@ Rules:
 
 What is in `shared/lib/` (check here first, extend rather than duplicate):
 
-| File             | What it is for                                                                                                                                 |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dates.ts`       | Plain `yyyy-MM-dd` dates: arithmetic, ISO weekday, nights, `isDateWithin`, `todayInOslo`, `currentYearInOslo`, `formatDate`/`formatDateRange`  |
-| `times.ts`       | Times of day (`HH:mm`) in Oslo time: `osloToInstant` (UTC instant for the API), `instantToOslo`, `isTimeOfDay`, `isTimeBefore`                 |
-| `numbers.ts`     | `isNumber`: is a string exactly the way JavaScript writes a number                                                                             |
-| `distance.ts`    | `formatKm`                                                                                                                                     |
-| `http.ts`        | `appFetch`, `SessionExpiredError`, `reloadForLogin`: every HTTP request goes through it                                                        |
-| `api-error.ts`   | `ApiRequestError`, `ensureOk`, `classifyFailure`, `hasApiStatus`, `readApiErrorCode`: how a failed API call is read (never `ApiError.message`) |
-| `app-refresh.ts` | Registers and runs what a pull-to-refresh does                                                                                                 |
+| File             | What it is for                                                                                                                                                                           |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dates.ts`       | Plain `yyyy-MM-dd` dates: arithmetic, ISO weekday, nights, `isDateWithin`, `monthWindow`, `monthName`, `isSameMonth`, `todayInOslo`, `currentYearInOslo`, `formatDate`/`formatDateRange` |
+| `times.ts`       | Times of day (`HH:mm`) in Oslo time: `osloToInstant` (UTC instant for the API), `instantToOslo`, `isTimeOfDay`, `isTimeBefore`                                                           |
+| `numbers.ts`     | `isNumber`: is a string exactly the way JavaScript writes a number                                                                                                                       |
+| `distance.ts`    | `formatKm`                                                                                                                                                                               |
+| `http.ts`        | `appFetch`, `SessionExpiredError`, `reloadForLogin`: every HTTP request goes through it                                                                                                  |
+| `api-error.ts`   | `ApiRequestError`, `ensureOk`, `classifyFailure`, `hasApiStatus`, `readApiErrorCode`: how a failed API call is read (never `ApiError.message`)                                           |
+| `app-refresh.ts` | Registers and runs what a pull-to-refresh does                                                                                                                                           |
 
 `shared/ui/` holds feature-agnostic components (`AppPage`, `ErrorState`, `Placeholder`, `ViewSwitcher`, `chips.css` (the `.chips` and `.chip` pills for values on a list row), `ModalNavbar` (the close X or, for a pushed page, Framework7's own back link (`leading="back"`), the title and the tinted check; the reservation flow and the profile edit page use it) and `ModalHeader` (the same for a sheet, which has no navbar); use them, do not build a new one, `failure-feedback.ts` with `handleCommonFailure`, and `day-picker.ts` with `openDayPicker`, a one-day calendar sheet). Keep this table in step with the folder when you add a file.
 
