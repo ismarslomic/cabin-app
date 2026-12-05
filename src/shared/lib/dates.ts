@@ -1,14 +1,17 @@
 import { TZDate } from '@date-fns/tz'
 import {
   addDays as addDaysTo,
+  addMonths as addMonthsTo,
   addYears as addYearsTo,
   differenceInCalendarDays,
   format,
   getISODay,
   getYear,
+  isSameMonth as isSameMonthAs,
   isSameYear,
   isWithinInterval,
   parseISO,
+  startOfMonth,
 } from 'date-fns'
 import { nb } from 'date-fns/locale/nb'
 
@@ -149,4 +152,37 @@ export function formatDate(iso: string, today: string): string {
  */
 export function formatDateRange(start: string, end: string, today: string): string {
   return `${formatDate(start, today)} – ${formatDate(end, today)}`
+}
+
+/**
+ * The window of the month a date is in: its first day and the first day of the next month, so
+ * `to` is exclusive (the way the reservations API reads `from` and `to`).
+ *
+ * @example
+ * monthWindow('2026-12-15') // { from: '2026-12-01', to: '2027-01-01' }
+ */
+export function monthWindow(iso: string): { from: string; to: string } {
+  const first = startOfMonth(parseISO(iso))
+  return { from: toIsoDate(first), to: toIsoDate(addMonthsTo(first, 1)) }
+}
+
+/**
+ * The Norwegian name of the month a date is in, in lower case.
+ *
+ * @example
+ * monthName('2026-12-15') // 'desember'
+ */
+export function monthName(iso: string): string {
+  return format(parseISO(iso), 'LLLL', { locale: nb })
+}
+
+/**
+ * Whether two dates are in the same month of the same year.
+ *
+ * @example
+ * isSameMonth('2026-12-01', '2026-12-31') // true
+ * isSameMonth('2026-12-15', '2027-12-15') // false (another year)
+ */
+export function isSameMonth(a: string, b: string): boolean {
+  return isSameMonthAs(parseISO(a), parseISO(b))
 }

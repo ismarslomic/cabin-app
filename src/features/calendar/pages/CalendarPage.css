@@ -1,0 +1,13 @@
+/* The iOS navbar draws the glass pill around the whole `.right` group and stretches it to the navbar's
+   height, so the "+" is sized there: as wide as it is high, centered, it is a circle (like the avatar's
+   capsule on Home) instead of an ellipse. */
+.navbar .right:has(.calendar-add-link) {
+  height: 44px;
+  align-self: center;
+}
+
+.navbar a.link.calendar-add-link {
+  width: 44px;
+  padding: 0;
+  justify-content: center;
+}

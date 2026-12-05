@@ -7,6 +7,7 @@ import EditReservationPopup from '@/features/reservations/components/EditReserva
 import { reloadForLogin } from '@/shared/lib/http.ts'
 import { NETWORK_TEXT, NO_ACCESS_TEXT, resetFailureFeedback } from '@/shared/ui/failure-feedback.ts'
 import { renderWithF7 } from '@/test/render-f7.tsx'
+import { reservationList } from '@/test/reservation-list.ts'
 
 vi.mock('@/shared/lib/http.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/http.ts')>()),
@@ -23,21 +24,31 @@ const guest = (id: string, firstName: string, isFamily = true) => ({
 })
 const allGuests = [guest('kari', 'Kari'), guest('ola', 'Ola'), guest('per', 'Per', false)]
 
-// A legacy instant on purpose: seconds, which `HH:mm` fields cannot show.
-const stored = (overrides: Record<string, unknown> = {}) => ({
-  id: '_r1',
-  version: 3,
-  startTime: '2026-12-04T15:00:30Z',
-  endTime: '2026-12-06T12:00:00Z',
-  status: 'UPCOMING',
-  guests: [
-    { guestId: 'ola', firstName: 'Ola', lastName: 'Test' },
-    { guestId: 'kari', firstName: 'Kari', lastName: 'Test' },
-  ],
-  createdTime: '2026-06-01T09:15:00Z',
-  createdBy: 'kari',
-  ...overrides,
-})
+// A legacy instant on purpose: seconds, which `HH:mm` fields cannot show. The API gives every guest
+// a stay: unless a test sets `guests`, both follow the reservation (its first and last UTC day), so
+// override `startDate` / `endDate` together with `startTime` / `endTime`.
+const stored = (overrides: Record<string, unknown> = {}) => {
+  const reservation = {
+    id: '_r1',
+    version: 3,
+    startTime: '2026-12-04T15:00:30Z',
+    endTime: '2026-12-06T12:00:00Z',
+    startDate: '2026-12-04',
+    endDate: '2026-12-06',
+    status: 'UPCOMING',
+    createdTime: '2026-06-01T09:15:00Z',
+    createdBy: 'kari',
+    ...overrides,
+  }
+  const stay = { stayStartDate: reservation.startDate, stayEndDate: reservation.endDate }
+  return {
+    guests: [
+      { guestId: 'ola', firstName: 'Ola', lastName: 'Test', ...stay },
+      { guestId: 'kari', firstName: 'Kari', lastName: 'Test', ...stay },
+    ],
+    ...reservation,
+  }
+}
 
 const apiError = (status: number, code = 'X') =>
   Promise.resolve(Response.json({ code, message: 'English' }, { status }))
@@ -61,7 +72,8 @@ function stub({
     }
     if (url.startsWith('/api/reservations/_r1?') && init?.method === 'DELETE') return del(url)
     if (url === '/api/reservations/_r1') return reservation()
-    if (url.startsWith('/api/reservations?')) return Promise.resolve(Response.json(others))
+    if (url.startsWith('/api/reservations?'))
+      return Promise.resolve(Response.json(reservationList({ next: others })))
     if (url === '/api/guests') return Promise.resolve(Response.json(allGuests))
     return Promise.resolve(new Response(null, { status: 404 }))
   })
@@ -260,7 +272,12 @@ describe('EditReservationPopup', () => {
         reservation: () =>
           Promise.resolve(
             Response.json(
-              stored({ startTime: '2026-10-01T23:30:00Z', endTime: '2026-12-10T12:00:00Z' }),
+              stored({
+                startTime: '2026-10-01T23:30:00Z',
+                startDate: '2026-10-01',
+                endTime: '2026-12-10T12:00:00Z',
+                endDate: '2026-12-10',
+              }),
             ),
           ),
       })
@@ -285,7 +302,9 @@ describe('EditReservationPopup', () => {
     it('applies the rules once the legacy period is changed', async () => {
       stub({
         reservation: () =>
-          Promise.resolve(Response.json(stored({ startTime: '2026-12-03T23:30:00Z' }))),
+          Promise.resolve(
+            Response.json(stored({ startTime: '2026-12-03T23:30:00Z', startDate: '2026-12-03' })),
+          ),
       })
       const user = userEvent.setup()
       renderPopup()

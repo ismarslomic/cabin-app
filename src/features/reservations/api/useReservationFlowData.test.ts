@@ -2,12 +2,23 @@ import { renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { resetGuestsCache } from '@/features/reservations/api/guests-api.ts'
 import { useReservationFlowData } from '@/features/reservations/api/useReservationFlowData.ts'
+import { reservationList } from '@/test/reservation-list.ts'
 
 const fetchMock = vi.fn()
 const TODAY = '2026-11-23'
 
-const edited = { id: '_r1', startTime: '2026-12-04T15:00:00Z', endTime: '2026-12-06T12:00:00Z' }
-const other = { id: 'r2', startTime: '2026-12-10T15:00:00Z', endTime: '2026-12-12T12:00:00Z' }
+const edited = {
+  id: '_r1',
+  startTime: '2026-12-04T15:00:00Z',
+  endTime: '2026-12-06T12:00:00Z',
+  startDate: '2026-12-04',
+}
+const other = {
+  id: 'r2',
+  startTime: '2026-12-10T15:00:00Z',
+  endTime: '2026-12-12T12:00:00Z',
+  startDate: '2026-12-10',
+}
 const guests = [{ id: 'ola', firstName: 'Ola', lastName: 'Test', isFamily: true }]
 
 interface Stub {
@@ -17,7 +28,7 @@ interface Stub {
 
 function stub({
   byId = () => Promise.resolve(Response.json(edited)),
-  list = () => Promise.resolve(Response.json([edited, other])),
+  list = () => Promise.resolve(Response.json(reservationList({ next: [edited, other] }))),
 }: Stub = {}) {
   fetchMock.mockImplementation((url: string) => {
     if (url === '/api/reservations/_r1') return byId()
@@ -71,7 +82,12 @@ describe('useReservationFlowData', () => {
   })
 
   it('starts the booked days at the first day of a reservation that began before today', async () => {
-    const past = { ...edited, startTime: '2026-11-20T15:00:00Z', endTime: '2026-11-25T12:00:00Z' }
+    const past = {
+      ...edited,
+      startTime: '2026-11-20T15:00:00Z',
+      endTime: '2026-11-25T12:00:00Z',
+      startDate: '2026-11-20',
+    }
     stub({ byId: () => Promise.resolve(Response.json(past)) })
     const { result } = renderHook(() => useReservationFlowData(TODAY, vi.fn(), '_r1'))
 

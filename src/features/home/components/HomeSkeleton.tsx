@@ -1,47 +1,9 @@
-import { Block, BlockTitle, Card, List, ListItem } from 'framework7-react'
-import '@/features/home/components/AvatarStack.css'
+import { Block, BlockTitle, Card } from 'framework7-react'
+import { ReservationCardSkeleton } from '@/features/reservations/index.ts'
 import '@/features/home/components/ReserveButton.css'
 import './HomeSkeleton.css'
 
 const wave = 'skeleton-text skeleton-effect-wave'
-
-// Framework7's skeleton font only has plain ASCII glyphs: other characters (æ, ø, å, –) would show
-// up as real letters inside the gray bars. Keep the placeholder texts ASCII-only.
-const DATES = 'Xxxxxxxxxxxxxxxxxxxxxx'
-const STATUS = 'Xxxxxxxxxxxx'
-
-function ReservationSkeleton({ title, kind }: { title: string; kind: 'current' | 'next' }) {
-  return (
-    <List
-      strong
-      inset
-      mediaList
-      className={`reservation-card reservation-card-${kind}`}
-      aria-hidden="true"
-    >
-      <ListItem>
-        <span slot="header" className="reservation-heading">
-          <span className="reservation-dot" />
-          {title}
-        </span>
-        <span slot="title" className={wave}>
-          {DATES}
-        </span>
-        <span slot="footer" className={wave}>
-          {STATUS}
-        </span>
-        <span slot="after" className="avatar-stack">
-          {Array.from({ length: 4 }, (_, index) => (
-            <span
-              key={index}
-              className="skeleton-block skeleton-effect-wave home-skeleton-avatar"
-            />
-          ))}
-        </span>
-      </ListItem>
-    </List>
-  )
-}
 
 function StatSkeleton({ width }: { width: number }) {
   return (
@@ -60,8 +22,8 @@ export default function HomeSkeleton() {
       <div role="status" className="home-skeleton-status">
         Laster …
       </div>
-      <ReservationSkeleton title="Gjeldende besøk" kind="current" />
-      <ReservationSkeleton title="Neste besøk" kind="next" />
+      <ReservationCardSkeleton title="Gjeldende besøk" kind="current" />
+      <ReservationCardSkeleton title="Neste besøk" kind="next" />
       <Block inset className="home-reserve" aria-hidden="true">
         <div className="skeleton-block skeleton-effect-wave home-skeleton-button" />
       </Block>

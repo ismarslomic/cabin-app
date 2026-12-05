@@ -1,0 +1,68 @@
+/* Stay pills are Framework7's own range classes (see month-model.ts); the state color sets the
+   variable its pill and tint use. */
+.month-calendar .cabin-day-current {
+  --f7-calendar-selected-bg-color: var(--cabin-current);
+}
+
+.month-calendar .cabin-day-next {
+  --f7-calendar-selected-bg-color: var(--cabin-upcoming);
+}
+
+.month-calendar .cabin-day-past {
+  --f7-calendar-selected-bg-color: var(--cabin-past);
+}
+
+/* The default height (340px) is too small for six weeks plus the glass month selector, which then
+   covers the first rows. */
+.month-calendar .calendar {
+  height: auto;
+}
+
+.month-calendar .calendar .toolbar {
+  top: 0;
+}
+
+.month-calendar .calendar-months {
+  height: 260px;
+}
+
+/* The month and the year selector share one row, and on a phone the month name ("desember") was
+   cut to "desem…" by the 48px arrow buttons. Narrower buttons leave room for the name. */
+.month-calendar .calendar .toolbar .calendar-month-selector a.link.icon-only,
+.month-calendar .calendar .toolbar .calendar-year-selector a.link.icon-only {
+  width: 28px;
+  min-width: 28px;
+}
+
+/* Framework7 hides a left cap in the last column and a right cap in the first one (its range
+   picker draws a selected-day circle there). A stay that starts on a Sunday or ends on a Monday
+   would lose that day, so show them again. */
+.month-calendar [class*='cabin-day-'].calendar-day-selected-left:last-child:before,
+.month-calendar [class*='cabin-day-'].calendar-day-selected-right:first-child:before {
+  display: block;
+}
+
+/* A tapped day gets Framework7's solid selected-day circle. Hide it like Framework7 does for range
+   days: the scroll to the card is the feedback. The selection itself is never cleared (Framework7
+   adds the tapped day after `dayClick`, and clearing later strips the pill classes). */
+.month-calendar .calendar-day-selected .calendar-day-number {
+  background-color: transparent;
+  color: inherit;
+}
+
+/* The hidden circle must not take the today marker with it: a tapped today keeps Framework7's
+   gray marker (a middle day of a range has none, with or without a tap). */
+.month-calendar
+  .calendar-day-today.calendar-day-selected:not(.calendar-day-selected-range)
+  .calendar-day-number {
+  background-color: var(--f7-calendar-today-bg-color);
+  color: var(--f7-calendar-today-text-color, var(--f7-theme-color));
+}
+
+/* A one-day stay: Framework7 has no class for it (a left and a right cap on one day draw nothing),
+   so the day number gets the same tint as the pills. */
+.month-calendar .cabin-day-single .calendar-day-number,
+.month-calendar .cabin-day-single.calendar-day-selected .calendar-day-number {
+  background-color: color-mix(in srgb, var(--f7-calendar-selected-bg-color) 20%, transparent);
+  color: inherit;
+}

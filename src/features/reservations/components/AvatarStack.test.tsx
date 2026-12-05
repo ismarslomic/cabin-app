@@ -1,11 +1,11 @@
 import { render, screen } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { describe, expect, it } from 'vitest'
-import type { ReservationGuest } from '@/features/home/api/stats-api.ts'
-import AvatarStack from '@/features/home/components/AvatarStack.tsx'
+import type { CardGuest } from '@/features/reservations/api/types.ts'
+import AvatarStack from '@/features/reservations/components/AvatarStack.tsx'
 
 const guest = (id: string, firstName: string, start: string, end: string) =>
-  ({ guestId: id, firstName, stayStartDate: start, stayEndDate: end }) as ReservationGuest
+  ({ guestId: id, firstName, stayStartDate: start, stayEndDate: end }) as CardGuest
 
 const guests = [
   guest('g1', 'Kari', '2026-11-01', '2026-11-03'),

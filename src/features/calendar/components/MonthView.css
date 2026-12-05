@@ -1,0 +1,35 @@
+/* "I dag" floats in the space the card's own top margin leaves, right-aligned above the grid. It takes
+   no room of its own, so the grid sits as high on today's month and does not jump while swiping. */
+.month-view {
+  position: relative;
+}
+
+.month-view .month-today {
+  position: absolute;
+  top: calc(-1 * var(--f7-block-margin-vertical));
+  right: calc(var(--f7-block-inset-side-margin) + var(--f7-safe-area-right) + 8px);
+  display: flex;
+  align-items: center;
+  height: 44px;
+}
+
+/* A 44px tap target: the padding makes the link bigger without moving its text; the negative margin keeps
+   the text aligned with the grid's right edge. The target overlaps the card's empty top edge a little. */
+.month-view .month-today a.link {
+  height: 100%;
+  padding: 0 12px;
+  margin-right: -12px;
+}
+
+/* The grid sits in a card; Framework7's calendar brings its own spacing. */
+.month-view .month-grid {
+  padding: 0;
+  overflow: hidden;
+}
+
+/* A tapped day scrolls its card to the top: leave room for the pinned navbar and the view switcher. */
+.month-view .month-cards .reservation-card {
+  scroll-margin-top: calc(
+    var(--f7-safe-area-top) + var(--f7-navbar-height) + var(--f7-subnavbar-height) + 16px
+  );
+}

@@ -8,6 +8,7 @@ import { resetProfileStore } from '@/features/profile/api/profile-store.ts'
 import type { Profile } from '@/features/profile/api/types.ts'
 import { reloadForLogin } from '@/shared/lib/http.ts'
 import { resetFailureFeedback } from '@/shared/ui/failure-feedback.ts'
+import { reservationList } from '@/test/reservation-list.ts'
 
 vi.mock('@/shared/lib/http.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/http.ts')>()),
@@ -39,6 +40,9 @@ function stubApi(
       return Promise.resolve(options.update?.() ?? Response.json(profile))
     }
     if (url === '/api/me') return Promise.resolve(options.me?.() ?? Response.json(profile))
+    // The Kalender tab is mounted too and loads its month.
+    if (url.startsWith('/api/reservations?'))
+      return Promise.resolve(Response.json(reservationList()))
     return Promise.resolve(new Response(null, { status: 404 }))
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -243,9 +247,15 @@ describe('profile', () => {
     const user = await openProfile()
 
     await openEditPage(user)
-    fetchMock.mockImplementation((_input: RequestInfo | URL, init?: RequestInit) =>
+    fetchMock.mockImplementation((input: RequestInfo | URL, init?: RequestInit) =>
       Promise.resolve(
-        init?.method === 'PUT' ? new Response(null, { status: 401 }) : Response.json(profile),
+        init?.method === 'PUT'
+          ? new Response(null, { status: 401 })
+          : Response.json(
+              typeof input === 'string' && input.startsWith('/api/reservations?')
+                ? reservationList()
+                : profile,
+            ),
       ),
     )
     await user.type(screen.getByDisplayValue('Kari'), 'x')

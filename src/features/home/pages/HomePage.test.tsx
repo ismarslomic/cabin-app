@@ -12,6 +12,7 @@ import type {
 import { loadProfile, resetProfileStore } from '@/features/profile/api/profile-store.ts'
 import { reloadForLogin } from '@/shared/lib/http.ts'
 import { resetFailureFeedback } from '@/shared/ui/failure-feedback.ts'
+import { reservationList } from '@/test/reservation-list.ts'
 
 vi.mock('@/shared/lib/http.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/http.ts')>()),
@@ -70,10 +71,16 @@ function stubApi(
       if (url === '/api/stats') return Promise.resolve(Response.json({ ...empty, ...live }))
       if (url === '/api/stats/current-year') return Promise.resolve(Response.json(yearStats))
       if (url === '/api/me') return Promise.resolve(Response.json({ id: 'g1', role }))
+      // The Kalender tab is mounted too and loads its month.
+      if (url.startsWith('/api/reservations?'))
+        return Promise.resolve(Response.json(reservationList()))
       return Promise.reject(new TypeError('Failed to fetch'))
     }),
   )
 }
+
+// The Kalender tab is mounted too and has buttons and skeletons of its own: look at Home only.
+const homePage = () => document.querySelector('.page[data-name="home"]') as HTMLElement
 
 /** The page shows a skeleton until the data has loaded. */
 async function loaded() {
@@ -117,7 +124,7 @@ describe('HomePage', () => {
     expect(texts.length).toBeGreaterThan(0)
     // The skeleton font has ASCII glyphs only; other characters would render as real letters.
     for (const text of texts) expect(text.textContent).toMatch(/^[\x20-\x7e]+$/)
-    expect(container.querySelectorAll('.home-skeleton-avatar')).toHaveLength(8)
+    expect(homePage().querySelectorAll('.reservation-skeleton-avatar')).toHaveLength(8)
     // A neutral placeholder for the reserve button; the real one has an accent that depends on the data.
     expect(container.querySelector('.home-skeleton-button')).not.toBeNull()
     expect(screen.queryByRole('link', { name: /Reserver ny/ })).not.toBeInTheDocument()
@@ -230,7 +237,7 @@ describe('HomePage', () => {
       await new Promise((resolve) => setTimeout(resolve, 20))
     })
     expect(screen.getAllByText('Du har ikke tilgang til appen.')).toHaveLength(1)
-    expect(screen.getByRole('link', { name: 'Prøv igjen' })).toBeInTheDocument()
+    expect(within(homePage()).getByRole('link', { name: 'Prøv igjen' })).toBeInTheDocument()
   })
 
   it('hides the reserve button until the profile is known', async () => {
@@ -240,6 +247,8 @@ describe('HomePage', () => {
         const url = typeof input === 'string' ? input : ''
         if (url === '/api/me') return new Promise<Response>(() => undefined)
         if (url === '/api/stats') return Promise.resolve(Response.json(empty))
+        if (url.startsWith('/api/reservations?'))
+          return Promise.resolve(Response.json(reservationList()))
         return Promise.resolve(Response.json(year))
       }),
     )
@@ -306,7 +315,7 @@ describe('HomePage', () => {
 
     expect(await screen.findByText('Kunne ikke hente besøkene.')).toBeInTheDocument()
     stubApi({})
-    await userEvent.click(screen.getByRole('link', { name: 'Prøv igjen' }))
+    await userEvent.click(within(homePage()).getByRole('link', { name: 'Prøv igjen' }))
 
     expect(await screen.findByText('Ingen planlagte besøk')).toBeInTheDocument()
   })
@@ -362,10 +371,24 @@ describe('HomePage', () => {
       version: 1,
       startTime: '2026-11-10T15:00:00Z',
       endTime: '2026-11-12T12:00:00Z',
+      startDate: '2026-11-10',
+      endDate: '2026-11-12',
       status: 'UPCOMING',
       guests: [
-        { guestId: 'g1', firstName: 'Kari', lastName: 'Test' },
-        { guestId: 'g2', firstName: 'Ola', lastName: 'Test' },
+        {
+          guestId: 'g1',
+          firstName: 'Kari',
+          lastName: 'Test',
+          stayStartDate: '2026-11-10',
+          stayEndDate: '2026-11-12',
+        },
+        {
+          guestId: 'g2',
+          firstName: 'Ola',
+          lastName: 'Test',
+          stayStartDate: '2026-11-10',
+          stayEndDate: '2026-11-12',
+        },
       ],
       createdTime: '2026-06-01T09:15:00Z',
       createdBy: 'g1',
@@ -403,7 +426,8 @@ describe('HomePage', () => {
           if (match?.[1] && init?.method === 'PUT') return Promise.resolve(put())
           if (match?.[1] && init?.method === 'DELETE') return Promise.resolve(del())
           if (match?.[1]) return Promise.resolve(reservation(match[1]))
-          if (url.startsWith('/api/reservations?')) return Promise.resolve(Response.json([]))
+          if (url.startsWith('/api/reservations?'))
+            return Promise.resolve(Response.json(reservationList()))
           return Promise.reject(new TypeError('Failed to fetch'))
         }),
       )
@@ -480,6 +504,8 @@ describe('HomePage', () => {
           if (url === '/api/stats') {
             return Promise.resolve(Response.json({ ...empty, nextReservation: next }))
           }
+          if (url.startsWith('/api/reservations?'))
+            return Promise.resolve(Response.json(reservationList()))
           return Promise.resolve(Response.json(year))
         }),
       )

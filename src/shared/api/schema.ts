@@ -125,7 +125,7 @@ export interface paths {
         };
         /**
          * List reservations
-         * @description All roles and the service user. Returns every reservation that overlaps the window, i.e. its start date is before to and its end date is on or after from (UTC dates), so a reservation that spans a month boundary appears in both months. Without parameters it returns all reservations. Admin, family user and the service user see every reservation; a guest user only sees the reservations their own guest is part of, whole stay or part of it. Sorted by startTime, then id. Errors are JSON with a code and a message.
+         * @description All roles and the service user. Returns every reservation that overlaps the window, i.e. its start date is before to and its end date is on or after from (UTC dates), so a reservation that spans a month boundary appears in both months. Without parameters it returns all reservations. The reservations are grouped like currentReservation and nextReservation in GET /api/stats: currentReservations holds the reservation that has started and whose check-out date has not passed (so it is still current on the check-out day, when its status is COMPLETED, unless another reservation starts that day: the arriving one is current then); nextReservations the UPCOMING ones; previousReservations the other started ones (COMPLETED, and an ONGOING one that is not chosen as current, only possible with overlapping old data). Admin, family user and the service user see every reservation; a guest user only sees the reservations their own guest is part of, whole stay or part of it. Sorted by startTime, then id. Errors are JSON with a code and a message.
          */
         get: operations["listReservations"];
         put?: never;
@@ -670,16 +670,16 @@ export interface components {
             avatarUrl?: string | null;
             /**
              * Format: date
-             * @description The guest's own first day (UTC date) when the guest arrived after the reservation started, otherwise null: the guest follows the start of the reservation. Compare with the UTC date of startTime.
+             * @description First day of the guest's own stay (inclusive, UTC date): the guest's own arrival date, or startDate of the reservation when the guest follows the start of the reservation.
              * @example 2026-07-11
              */
-            fromDate?: string | null;
+            stayStartDate: string;
             /**
              * Format: date
-             * @description The guest's own last day (UTC date) when the guest left before the reservation ended, otherwise null: the guest follows the end of the reservation. Compare with the UTC date of endTime.
+             * @description Last day of the guest's own stay (UTC date): the guest's own departure date, or endDate of the reservation when the guest follows the end of the reservation.
              * @example 2026-07-12
              */
-            toDate?: string | null;
+            stayEndDate: string;
         };
         /**
          * ReservationCheckInResponse
@@ -717,7 +717,10 @@ export interface components {
              */
             sourceName: "CHECK_IN_SENSOR" | "VEHICLE_TRIP" | "CALENDAR_EVENT";
         } | null;
-        /** ReservationResponse */
+        /**
+         * ReservationResponse
+         * @description A reservation: its times and dates, the guests with the dates of their own stay, the status, the position among all reservations, the check-in/out and the audit fields. The same for every role.
+         */
         ReservationResponse: {
             /**
              * @description Unique identifier of the reservation. It is also the id of the Google Calendar event, so an old reservation can have an id that starts with an underscore.
@@ -736,10 +739,42 @@ export interface components {
              * @example 2026-07-12T13:00:00Z
              */
             endTime: string;
-            /** @description The guests of the reservation, sorted by guest id. Never empty for a stored reservation. */
+            /**
+             * Format: date
+             * @description First day of the reservation (check-in date, inclusive): the UTC date of startTime.
+             * @example 2026-07-10
+             */
+            startDate: string;
+            /**
+             * Format: date
+             * @description Last day of the reservation (check-out date): the UTC date of endTime. Same semantics as endDate in the live statistics.
+             * @example 2026-07-12
+             */
+            endDate: string;
+            /** @description The guests of the reservation, ordered by current year days rank, then all-time days rank (guests without a rank last), then last name and first name: the order of the live statistics. Never empty for a stored reservation. */
             guests: components["schemas"]["ReservationGuestResponse"][];
             /**
-             * @description UPCOMING before the start date, ONGOING while the end date is after today, COMPLETED from the end date itself on (UTC dates). Differs from the live stats, which keep the check-out day as occupied.
+             * @description Number of nights remaining until check-out, counted from today (UTC date). 0 on the check-out day and for a reservation that has ended. For a reservation that has not started it is the nights from today to check-out, not the length of the stay.
+             * @example 1
+             */
+            remainingNights: number;
+            /**
+             * @description Number of days from today (UTC date) until the reservation starts. 0 on the start day and for a reservation that has started.
+             * @example 12
+             */
+            daysUntil: number;
+            /**
+             * @description Order number of the reservation when all reservations are sorted ascending on start date, starting at 1. Counts every reservation, also the ones the caller does not see.
+             * @example 139
+             */
+            reservationOrder: number;
+            /**
+             * @description Order number of the reservation among the reservations that have started in the same year as its start date, sorted ascending on start date, starting at 1. For a reservation that has not started it is the number of reservations that have started in that year plus 1. Counts every reservation, also the ones the caller does not see.
+             * @example 12
+             */
+            reservationOrderInYear: number;
+            /**
+             * @description UPCOMING before the start date, ONGOING while the end date is after today, COMPLETED from the end date itself on (UTC dates). Differs from the live stats, which keep the check-out day as occupied: on the check-out day the status is COMPLETED, but the reservation is the current one in the live stats and in currentReservations of the reservation list.
              * @example UPCOMING
              * @enum {string}
              */
@@ -773,6 +808,18 @@ export interface components {
              * @example kari.nordmann
              */
             updatedBy?: string | null;
+        };
+        /**
+         * ReservationListResponse
+         * @description The reservations of the window in the same groups as GET /api/stats: currentReservations is the reservation that has started and whose check-out date has not passed, so it is still current on the check-out day (same rule as currentReservation in the live statistics, and the status of that reservation is then COMPLETED), unless another reservation starts that day: the arriving one is current then and the leaving one is in previousReservations. nextReservations are the UPCOMING ones and previousReservations the other started ones (COMPLETED, and an ONGOING one that is not chosen as current, which is only possible with overlapping old data). Only reservations in the window and visible to the caller are listed, so a group can be empty also when the cabin is occupied.
+         */
+        ReservationListResponse: {
+            /** @description The reservations that have started and are not the current reservation, oldest first: COMPLETED, and an ONGOING one that is not chosen as current (only possible with overlapping old data). A reservation whose check-out date is today is in currentReservations instead, unless another reservation starts today: then the arriving one is current and the leaving one is here. */
+            previousReservations: components["schemas"]["ReservationResponse"][];
+            /** @description The current reservation, chosen like currentReservation in GET /api/stats: started and check-out date today or later; if two qualify, the one that started last. Not chosen by status: on the check-out day the status is COMPLETED. Empty, or one reservation. A list so that the schema of the reservation is shared with the other reservation endpoints. */
+            currentReservations: components["schemas"]["ReservationResponse"][];
+            /** @description The reservations with status UPCOMING (not started), the first to start first. GET /api/stats only gives the first of them. */
+            nextReservations: components["schemas"]["ReservationResponse"][];
         };
         /** ReservationGuestRef */
         ReservationGuestRef: {
@@ -2877,13 +2924,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The reservations in the window, sorted by start time. */
+            /** @description The reservations in the window, grouped by status and sorted by start time in each group. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReservationResponse"][];
+                    "application/json": components["schemas"]["ReservationListResponse"];
                 };
             };
             /** @description from or to is not a date (yyyy-MM-dd), or to is not after from. */

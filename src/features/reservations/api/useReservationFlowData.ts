@@ -42,7 +42,7 @@ async function load(
     loadGuests(),
   ])
   if (reservation === null) return { status: 'gone' }
-  const startDate = reservation.startTime.slice(0, 10)
+  const { startDate } = reservation
   const others = await fetchReservations(startDate < today ? startDate : today, to)
   return {
     status: 'ready',

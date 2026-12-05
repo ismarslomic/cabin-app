@@ -2,20 +2,20 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Page } from 'framework7-react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import ReservationCard from '@/features/home/components/ReservationCard.tsx'
+import ReservationCard from '@/features/reservations/components/ReservationCard.tsx'
 import { renderWithF7 } from '@/test/render-f7.tsx'
 
-function renderCard(onEdit?: (reservationId: string) => void) {
-  renderWithF7(
+function renderCard(onEdit?: (reservationId: string) => void, kind: 'next' | 'past' = 'next') {
+  return renderWithF7(
     <Page>
       <ReservationCard
         reservationId="_r1"
-        title="Neste besøk"
-        kind="next"
+        title={kind === 'past' ? 'Tidligere besøk' : 'Neste besøk'}
+        kind={kind}
         startDate="2026-11-10"
         endDate="2026-11-12"
         guests={[]}
-        statusText="Om 8 dager"
+        statusText={kind === 'past' ? '2 netter' : 'Om 8 dager'}
         order={8}
         onEdit={onEdit}
       />
@@ -55,5 +55,14 @@ describe('ReservationCard', () => {
 
     expect(await screen.findByText('Neste besøk')).toBeInTheDocument()
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('marks the card with the reservation id and the state of a past stay', async () => {
+    const { container } = renderCard(undefined, 'past')
+
+    expect(await screen.findByText('Tidligere besøk')).toBeInTheDocument()
+    expect(screen.getByText('2 netter')).toBeInTheDocument()
+    const card = container.querySelector('[data-reservation-id="_r1"]')
+    expect(card).toHaveClass('reservation-card', 'reservation-card-past')
   })
 })

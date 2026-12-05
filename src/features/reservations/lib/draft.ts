@@ -158,8 +158,10 @@ export function defaultGuests(
 
 /**
  * The draft of an existing reservation: the period as Oslo dates and times (seconds dropped) and
- * the guests with their own dates as stored, sorted by first name (then guest id), as in the
- * guest list of a new reservation.
+ * the guests with their own dates, sorted by first name (then guest id), as in the guest list of a
+ * new reservation. The API gives every guest a stay start and end; a date equal to the
+ * reservation's own first or last day (UTC dates) means "with the group" and becomes null, as the
+ * API stores it.
  */
 export function draftFromReservation(reservation: Reservation): {
   period: DraftPeriod
@@ -173,8 +175,8 @@ export function draftFromReservation(reservation: Reservation): {
     )
     .map((guest) => ({
       guestId: guest.guestId,
-      fromDate: guest.fromDate ?? null,
-      toDate: guest.toDate ?? null,
+      fromDate: guest.stayStartDate === reservation.startDate ? null : guest.stayStartDate,
+      toDate: guest.stayEndDate === reservation.endDate ? null : guest.stayEndDate,
     }))
   return {
     period: {

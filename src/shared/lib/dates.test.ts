@@ -8,6 +8,9 @@ import {
   fromIsoDate,
   isDateWithin,
   isoWeekday,
+  isSameMonth,
+  monthName,
+  monthWindow,
   nightsBetween,
   nightsLabel,
   toIsoDate,
@@ -97,5 +100,33 @@ describe('formatDateRange', () => {
     expect(formatDateRange('2026-12-30', '2027-01-02', '2026-10-31')).toBe(
       'ons 30. des. – lør 2. jan. 2027',
     )
+  })
+})
+
+describe('monthWindow', () => {
+  it('ends at the first day of the next month, also across a year', () => {
+    expect(monthWindow('2026-12-15')).toEqual({ from: '2026-12-01', to: '2027-01-01' })
+    expect(monthWindow('2026-11-30')).toEqual({ from: '2026-11-01', to: '2026-12-01' })
+  })
+
+  it('handles a 31-day month, and February with and without a leap day', () => {
+    expect(monthWindow('2026-10-31')).toEqual({ from: '2026-10-01', to: '2026-11-01' })
+    expect(monthWindow('2026-02-01')).toEqual({ from: '2026-02-01', to: '2026-03-01' })
+    expect(monthWindow('2028-02-29')).toEqual({ from: '2028-02-01', to: '2028-03-01' })
+  })
+})
+
+describe('monthName', () => {
+  it('names the month in Norwegian, in lower case', () => {
+    expect(monthName('2026-12-15')).toBe('desember')
+    expect(monthName('2026-05-01')).toBe('mai')
+  })
+})
+
+describe('isSameMonth', () => {
+  it('compares months, also across years', () => {
+    expect(isSameMonth('2026-12-01', '2026-12-31')).toBe(true)
+    expect(isSameMonth('2026-11-30', '2026-12-01')).toBe(false)
+    expect(isSameMonth('2026-12-15', '2027-12-15')).toBe(false)
   })
 })

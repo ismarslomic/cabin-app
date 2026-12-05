@@ -1,22 +1,36 @@
 import type {
   Reservation,
   ReservationCreate,
+  ReservationList,
   ReservationUpdate,
 } from '@/features/reservations/api/types.ts'
 import { ensureOk } from '@/shared/lib/api-error.ts'
 import { appFetch } from '@/shared/lib/http.ts'
 
 /**
- * Reservations that overlap the window: `from` is the first day (inclusive), `to` the day after
- * the last day (exclusive), both `yyyy-MM-dd` (UTC dates).
+ * Reservations that overlap the window, grouped as in the live stats: the previous, the current
+ * and the next ones, each sorted by start time. `from` is the first day (inclusive), `to` the day
+ * after the last day (exclusive), both `yyyy-MM-dd` (UTC dates).
  */
-export async function fetchReservations(from: string, to: string): Promise<Reservation[]> {
+export async function fetchReservationGroups(from: string, to: string): Promise<ReservationList> {
   const query = new URLSearchParams({ from, to })
   const response = await appFetch(`/api/reservations?${query.toString()}`, {
     headers: { Accept: 'application/json' },
   })
   await ensureOk(response)
-  return (await response.json()) as Reservation[]
+  return (await response.json()) as ReservationList
+}
+
+/**
+ * The same reservations as `fetchReservationGroups`, in one list sorted by start time (then id),
+ * for callers that do not care about the state, such as the booked days of the reservation flow.
+ */
+export async function fetchReservations(from: string, to: string): Promise<Reservation[]> {
+  const { previousReservations, currentReservations, nextReservations } =
+    await fetchReservationGroups(from, to)
+  return [...previousReservations, ...currentReservations, ...nextReservations].sort(
+    (a, b) => a.startTime.localeCompare(b.startTime) || a.id.localeCompare(b.id),
+  )
 }
 
 /**
