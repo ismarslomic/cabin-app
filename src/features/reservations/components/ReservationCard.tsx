@@ -1,19 +1,19 @@
 import { List, ListItem } from 'framework7-react'
-import AvatarStack from '@/features/home/components/AvatarStack.tsx'
-import type { ReservationGuest } from '@/features/home/api/stats-api.ts'
+import type { CardGuest } from '@/features/reservations/api/types.ts'
+import AvatarStack from '@/features/reservations/components/AvatarStack.tsx'
 import { formatDateRange, todayInOslo } from '@/shared/lib/dates.ts'
 import './ReservationCard.css'
 
 interface ReservationCardProps {
   /** Id of the reservation, handed back to `onEdit`. */
   reservationId: string
-  /** Card title: "Gjeldende besøk" or "Neste besøk". */
+  /** Card title: "Gjeldende besøk", "Neste besøk" or "Tidligere besøk". */
   title: string
-  /** Picks the status color: green for the current reservation, blue for the next one. */
-  kind: 'current' | 'next'
+  /** Picks the status color: green for the current reservation, blue for a future one, gray for a past one. */
+  kind: 'current' | 'next' | 'past'
   startDate: string
   endDate: string
-  guests: ReservationGuest[]
+  guests: CardGuest[]
   statusText: string
   /** Number of the reservation among those that started in the same year, from 1. */
   order: number
@@ -21,8 +21,8 @@ interface ReservationCardProps {
   onEdit?: (reservationId: string) => void
 }
 
-// Guests of the current reservation are dimmed when they are not at the cabin today; the next
-// reservation has not started, so none of its guests is.
+// Guests of the current reservation are dimmed when they are not at the cabin today; a next or past
+// reservation is not today's, so none of its guests is.
 function dimDate(kind: ReservationCardProps['kind'], today: string): string | undefined {
   return kind === 'current' ? today : undefined
 }
@@ -41,7 +41,13 @@ export default function ReservationCard({
 }: ReservationCardProps) {
   const today = todayInOslo()
   return (
-    <List strong inset mediaList className={`reservation-card reservation-card-${kind}`}>
+    <List
+      strong
+      inset
+      mediaList
+      className={`reservation-card reservation-card-${kind}`}
+      data-reservation-id={reservationId}
+    >
       <ListItem
         title={formatDateRange(startDate, endDate, today)}
         link={onEdit ? '#' : undefined}

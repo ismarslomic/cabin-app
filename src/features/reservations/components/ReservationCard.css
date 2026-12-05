@@ -7,6 +7,10 @@
   --reservation-color: var(--cabin-upcoming);
 }
 
+.reservation-card-past {
+  --reservation-color: var(--cabin-past);
+}
+
 /* Card title: the state's dot and name in the state color. */
 .reservation-heading {
   display: inline-flex;

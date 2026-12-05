@@ -5,7 +5,6 @@ import EmptyReservations from '@/features/home/components/EmptyReservations.tsx'
 import HomeHero from '@/features/home/components/HomeHero.tsx'
 import HomeSkeleton from '@/features/home/components/HomeSkeleton.tsx'
 import HomeLogo from '@/features/home/components/HomeLogo.tsx'
-import ReservationCard from '@/features/home/components/ReservationCard.tsx'
 import ReserveButton from '@/features/home/components/ReserveButton.tsx'
 import YearStats from '@/features/home/components/YearStats.tsx'
 import { pickHero } from '@/features/home/components/heroes.ts'
@@ -15,6 +14,7 @@ import {
   EditReservationPopup,
   NewReservationPopup,
   nextStatusText,
+  ReservationCard,
   useCanEditReservation,
 } from '@/features/reservations/index.ts'
 import AppPage from '@/shared/ui/AppPage.tsx'
