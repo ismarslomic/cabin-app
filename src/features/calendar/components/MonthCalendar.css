@@ -26,6 +26,14 @@
   height: 260px;
 }
 
+/* The month and the year selector share one row, and on a phone the month name ("desember") was
+   cut to "desem…" by the 48px arrow buttons. Narrower buttons leave room for the name. */
+.month-calendar .calendar .toolbar .calendar-month-selector a.link.icon-only,
+.month-calendar .calendar .toolbar .calendar-year-selector a.link.icon-only {
+  width: 28px;
+  min-width: 28px;
+}
+
 /* Framework7 hides a left cap in the last column and a right cap in the first one (its range
    picker draws a selected-day circle there). A stay that starts on a Sunday or ends on a Monday
    would lose that day, so show them again. */

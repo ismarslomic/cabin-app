@@ -1,8 +1,9 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '@/app/App.tsx'
+import { reservationList } from '@/test/reservation-list.ts'
 
 // The tab links in the bottom toolbar (other links, e.g. segmented buttons, can share their names).
 const tabLink = async (name: string) =>
@@ -38,6 +39,15 @@ describe('App', () => {
   })
 
   it('switches view when a tab is pressed', async () => {
+    // The Kalender tab loads its month: an empty one is enough to see its content.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) =>
+        typeof input === 'string' && input.startsWith('/api/reservations?')
+          ? Promise.resolve(Response.json(reservationList()))
+          : Promise.reject(new TypeError('Failed to fetch')),
+      ),
+    )
     const user = userEvent.setup()
     render(
       <StrictMode>
@@ -47,7 +57,7 @@ describe('App', () => {
 
     await user.click(await tabLink('Kalender'))
 
-    expect(await screen.findByText('Besøk')).toBeInTheDocument()
+    expect(await screen.findByText(/Ingen besøk i /)).toBeInTheDocument()
   })
 
   it('marks only the selected tab as active', async () => {

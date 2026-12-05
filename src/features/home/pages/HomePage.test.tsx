@@ -71,10 +71,16 @@ function stubApi(
       if (url === '/api/stats') return Promise.resolve(Response.json({ ...empty, ...live }))
       if (url === '/api/stats/current-year') return Promise.resolve(Response.json(yearStats))
       if (url === '/api/me') return Promise.resolve(Response.json({ id: 'g1', role }))
+      // The Kalender tab is mounted too and loads its month.
+      if (url.startsWith('/api/reservations?'))
+        return Promise.resolve(Response.json(reservationList()))
       return Promise.reject(new TypeError('Failed to fetch'))
     }),
   )
 }
+
+// The Kalender tab is mounted too and has buttons and skeletons of its own: look at Home only.
+const homePage = () => document.querySelector('.page[data-name="home"]') as HTMLElement
 
 /** The page shows a skeleton until the data has loaded. */
 async function loaded() {
@@ -118,7 +124,7 @@ describe('HomePage', () => {
     expect(texts.length).toBeGreaterThan(0)
     // The skeleton font has ASCII glyphs only; other characters would render as real letters.
     for (const text of texts) expect(text.textContent).toMatch(/^[\x20-\x7e]+$/)
-    expect(container.querySelectorAll('.reservation-skeleton-avatar')).toHaveLength(8)
+    expect(homePage().querySelectorAll('.reservation-skeleton-avatar')).toHaveLength(8)
     // A neutral placeholder for the reserve button; the real one has an accent that depends on the data.
     expect(container.querySelector('.home-skeleton-button')).not.toBeNull()
     expect(screen.queryByRole('link', { name: /Reserver ny/ })).not.toBeInTheDocument()
@@ -231,7 +237,7 @@ describe('HomePage', () => {
       await new Promise((resolve) => setTimeout(resolve, 20))
     })
     expect(screen.getAllByText('Du har ikke tilgang til appen.')).toHaveLength(1)
-    expect(screen.getByRole('link', { name: 'Prøv igjen' })).toBeInTheDocument()
+    expect(within(homePage()).getByRole('link', { name: 'Prøv igjen' })).toBeInTheDocument()
   })
 
   it('hides the reserve button until the profile is known', async () => {
@@ -241,6 +247,8 @@ describe('HomePage', () => {
         const url = typeof input === 'string' ? input : ''
         if (url === '/api/me') return new Promise<Response>(() => undefined)
         if (url === '/api/stats') return Promise.resolve(Response.json(empty))
+        if (url.startsWith('/api/reservations?'))
+          return Promise.resolve(Response.json(reservationList()))
         return Promise.resolve(Response.json(year))
       }),
     )
@@ -307,7 +315,7 @@ describe('HomePage', () => {
 
     expect(await screen.findByText('Kunne ikke hente besøkene.')).toBeInTheDocument()
     stubApi({})
-    await userEvent.click(screen.getByRole('link', { name: 'Prøv igjen' }))
+    await userEvent.click(within(homePage()).getByRole('link', { name: 'Prøv igjen' }))
 
     expect(await screen.findByText('Ingen planlagte besøk')).toBeInTheDocument()
   })
@@ -496,6 +504,8 @@ describe('HomePage', () => {
           if (url === '/api/stats') {
             return Promise.resolve(Response.json({ ...empty, nextReservation: next }))
           }
+          if (url.startsWith('/api/reservations?'))
+            return Promise.resolve(Response.json(reservationList()))
           return Promise.resolve(Response.json(year))
         }),
       )

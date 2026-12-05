@@ -1,7 +1,7 @@
 import { f7 } from 'framework7-react'
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react'
 import { rangesClasses, type Stay } from '@/features/calendar/lib/month-model.ts'
-import { fromIsoDate, toIsoDate, todayInOslo } from '@/shared/lib/dates.ts'
+import { fromIsoDate, monthWindow, toIsoDate, todayInOslo } from '@/shared/lib/dates.ts'
 import './MonthCalendar.css'
 
 type F7Calendar = ReturnType<typeof f7.calendar.create>
@@ -20,8 +20,6 @@ interface MonthCalendarProps {
   onDayTap: (day: string) => void
   ref?: Ref<MonthCalendarHandle>
 }
-
-const firstOfMonth = (iso: string) => `${iso.slice(0, 7)}-01`
 
 // Framework7 React has no component for the inline calendar, so this wraps the f7.calendar API: the
 // month grid, its month and year selectors and the swipe between months are all Framework7's.
@@ -73,7 +71,7 @@ export default function MonthCalendar({ stays, onMonthChange, onDayTap, ref }: M
     shownMonth.current = toIsoDate(new Date(created.currentYear, created.currentMonth, 1))
     // Framework7 opens on the device's date; the app's today is the Oslo date, which can be in
     // another month near midnight. Jump (no animation, no report: the parent starts there too).
-    const todayMonth = firstOfMonth(todayInOslo())
+    const todayMonth = monthWindow(todayInOslo()).from
     if (todayMonth !== shownMonth.current) {
       shownMonth.current = todayMonth
       const today = fromIsoDate(todayMonth)
@@ -107,7 +105,7 @@ export default function MonthCalendar({ stays, onMonthChange, onDayTap, ref }: M
     ref,
     () => ({
       goToToday: () => {
-        const todayMonth = firstOfMonth(todayInOslo())
+        const todayMonth = monthWindow(todayInOslo()).from
         // Framework7 would slide to the month it is already on.
         if (todayMonth === shownMonth.current) return
         const today = fromIsoDate(todayMonth)
