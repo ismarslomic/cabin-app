@@ -15,7 +15,7 @@ import {
   NewReservationPopup,
   nextStatusText,
   ReservationCard,
-  useCanEditReservation,
+  useEditReservation,
 } from '@/features/reservations/index.ts'
 import AppPage from '@/shared/ui/AppPage.tsx'
 import './HomePage.css'
@@ -28,16 +28,7 @@ export default function HomePage() {
   const openReservation = () => {
     setReserving(true)
   }
-  // The id stays while the popup closes, so its content does not change during the slide away.
-  const [editingId, setEditingId] = useState<string>()
-  const [editing, setEditing] = useState(false)
-  const canEdit = useCanEditReservation()
-  const editReservation = canEdit
-    ? (reservationId: string) => {
-        setEditingId(reservationId)
-        setEditing(true)
-      }
-    : undefined
+  const { editReservation, editorProps } = useEditReservation()
 
   return (
     <AppPage
@@ -126,15 +117,10 @@ export default function HomePage() {
         }}
       />
       <EditReservationPopup
-        opened={editing}
-        // Never read while closed: the editor is mounted only while it is open.
-        reservationId={editingId ?? ''}
+        {...editorProps}
         onChanged={() => {
           // Saved, deleted or gone: the current and next visit may be different now.
           void reload()
-        }}
-        onClose={() => {
-          setEditing(false)
         }}
       />
     </AppPage>

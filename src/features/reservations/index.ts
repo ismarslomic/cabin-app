@@ -1,5 +1,6 @@
 // What other features may use of the reservations feature.
-export { useCanEditReservation, useCanReserve } from '@/features/reservations/api/useCanReserve.ts'
+export { useCanReserve } from '@/features/reservations/api/useCanReserve.ts'
+export { useEditReservation } from '@/features/reservations/api/useEditReservation.ts'
 export { default as AvatarStack } from '@/features/reservations/components/AvatarStack.tsx'
 export {
   default as EditReservationPopup,
