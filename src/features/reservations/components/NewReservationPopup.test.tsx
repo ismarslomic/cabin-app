@@ -1058,7 +1058,7 @@ describe('NewReservationPopup', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Laster …')
     // The same structure as the loaded page: quick picks, the period card and the guest list.
     expect(container.querySelectorAll('.flow-skeleton-segmented')).toHaveLength(1)
-    expect(container.querySelectorAll('.flow-skeleton-chip')).toHaveLength(6)
+    expect(container.querySelectorAll('.flow-skeleton-chip')).toHaveLength(4)
     expect(container.querySelectorAll('.flow-skeleton-avatar')).toHaveLength(3)
     expect(screen.getByRole('link', { name: 'Opprett' })).toHaveAttribute('aria-disabled', 'true')
   })

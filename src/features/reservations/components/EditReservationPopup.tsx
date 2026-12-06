@@ -215,7 +215,7 @@ function EditFlow({ reservationId, onChanged, onReload, onClose }: EditFlowProps
       {failed ? (
         <ErrorState message="Kunne ikke hente reservasjonen." onRetry={reload} />
       ) : (
-        <FlowSkeleton />
+        <FlowSkeleton edit />
       )}
     </Page>
   )
