@@ -25,7 +25,6 @@ import {
 import {
   auditTexts,
   deleteChangesStatistics,
-  hasCheckInOut,
 } from '@/features/reservations/lib/reservation-info.ts'
 import { classifyFailure, hasApiStatus } from '@/shared/lib/api-error.ts'
 import { todayInOslo } from '@/shared/lib/dates.ts'
@@ -153,7 +152,8 @@ function LoadedForm({
       onSubmit={submit}
       describeFailure={(failure) => describeSaveFailure(failure, 'edit')}
       edit={{
-        hasCheckInOut: hasCheckInOut(reservation),
+        checkIn: reservation.checkIn,
+        checkOut: reservation.checkOut,
         deleteChangesStatistics: deleteChangesStatistics(reservation),
         footer: auditTexts(reservation, guests, today),
         onDelete: remove,
@@ -215,7 +215,7 @@ function EditFlow({ reservationId, onChanged, onReload, onClose }: EditFlowProps
       {failed ? (
         <ErrorState message="Kunne ikke hente reservasjonen." onRetry={reload} />
       ) : (
-        <FlowSkeleton />
+        <FlowSkeleton edit />
       )}
     </Page>
   )

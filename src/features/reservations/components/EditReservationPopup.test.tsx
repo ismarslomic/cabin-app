@@ -382,6 +382,36 @@ describe('EditReservationPopup', () => {
     })
   })
 
+  describe('the check-in and check-out card', () => {
+    it('shows the registered check-in and check-out', async () => {
+      stub({
+        reservation: () =>
+          Promise.resolve(
+            Response.json(
+              stored({
+                checkIn: { time: '2026-12-04T16:00:00Z', sourceName: 'CHECK_IN_SENSOR' },
+                checkOut: { time: '2026-12-06T11:30:00Z', sourceName: 'VEHICLE_TRIP' },
+              }),
+            ),
+          ),
+      })
+      renderPopup()
+      await loaded()
+
+      expect(screen.getByText('Innsjekk og utsjekk')).toBeInTheDocument()
+      expect(screen.getByText('Via sensor')).toBeInTheDocument()
+      expect(screen.getByText('Via bilturer')).toBeInTheDocument()
+    })
+
+    it('is left out when there is neither', async () => {
+      stub({})
+      renderPopup()
+      await loaded()
+
+      expect(screen.queryByText('Innsjekk og utsjekk')).not.toBeInTheDocument()
+    })
+  })
+
   describe('the note about check-in and check-out', () => {
     const withCheckIn = () =>
       Promise.resolve(

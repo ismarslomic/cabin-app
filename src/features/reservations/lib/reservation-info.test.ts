@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Guest, Reservation } from '@/features/reservations/api/types.ts'
 import {
   auditTexts,
+  checkSourceText,
   deleteChangesStatistics,
   hasCheckInOut,
 } from '@/features/reservations/lib/reservation-info.ts'
@@ -75,5 +76,19 @@ describe('auditTexts', () => {
     const never = reservation({ updatedTime: null, updatedBy: null })
     expect(auditTexts(never, guests, '2026-11-23')).toHaveLength(1)
     expect(auditTexts(reservation(), guests, '2026-11-23')).toHaveLength(1)
+  })
+})
+
+describe('checkSourceText', () => {
+  it.each([
+    ['CHECK_IN_SENSOR', 'Via sensor'],
+    ['VEHICLE_TRIP', 'Via bilturer'],
+    ['CALENDAR_EVENT', 'Fra kalenderen'],
+  ])('writes %s as "%s"', (source, text) => {
+    expect(checkSourceText(source)).toBe(text)
+  })
+
+  it('gives nothing for a source it does not know', () => {
+    expect(checkSourceText('NEW_SOURCE')).toBeUndefined()
   })
 })

@@ -23,6 +23,28 @@
   border-radius: 50%;
 }
 
+/* The "add guest" row: a smaller shape in the same 40px column as the guest photos, so the texts
+   line up. */
+.flow-skeleton-icon-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+}
+
+.flow-skeleton-icon {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+}
+
+/* The delete button's label is centered, like the real button's. */
+.flow-skeleton-button .item-title {
+  margin: 0 auto;
+}
+
 /* Announced to screen readers only. */
 .flow-skeleton-status {
   position: absolute;
