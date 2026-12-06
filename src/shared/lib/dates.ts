@@ -145,13 +145,19 @@ export function formatDate(iso: string, today: string): string {
 }
 
 /**
- * Two dates as a range.
+ * Two dates as a range. When both are in the same year, the year is written once, after the end
+ * date, to keep the text short (and only when it is not the year of `today`).
  *
  * @example
  * formatDateRange('2026-10-31', '2026-11-02', '2026-10-31') // 'lør 31. okt. – man 2. nov.'
+ * formatDateRange('2025-12-05', '2025-12-07', '2026-12-06') // 'fre 5. des. – søn 7. des. 2025'
+ * formatDateRange('2026-12-30', '2027-01-02', '2026-10-31') // 'ons 30. des. – lør 2. jan. 2027'
  */
 export function formatDateRange(start: string, end: string, today: string): string {
-  return `${formatDate(start, today)} – ${formatDate(end, today)}`
+  const startText = isSameYear(parseISO(start), parseISO(end))
+    ? format(parseISO(start), 'EEE d. MMM', { locale: nb })
+    : formatDate(start, today)
+  return `${startText} – ${formatDate(end, today)}`
 }
 
 /**

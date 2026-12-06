@@ -40,6 +40,8 @@
 /* Cards are 16px apart and 16px above the reserve button (margins do not collapse in the page's flex column). */
 .reservation-card {
   margin-bottom: 16px;
+  /* Let a long date range wrap instead of being cut off next to the avatars. */
+  --f7-list-item-title-white-space: normal;
 }
 
 /* Stacked cards: the next card's own top margin would add to the 16px above it. */

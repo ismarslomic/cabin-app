@@ -101,6 +101,24 @@ describe('formatDateRange', () => {
       'ons 30. des. – lør 2. jan. 2027',
     )
   })
+
+  it('writes the year once when both dates are in the same year outside the current one', () => {
+    expect(formatDateRange('2025-12-05', '2025-12-07', '2026-12-06')).toBe(
+      'fre 5. des. – søn 7. des. 2025',
+    )
+  })
+
+  it('writes the year on both dates when they are in different years outside the current one', () => {
+    expect(formatDateRange('2024-12-30', '2025-01-02', '2026-12-06')).toBe(
+      'man 30. des. 2024 – tor 2. jan. 2025',
+    )
+  })
+
+  it('writes the year on the start date when only the end date is in the current year', () => {
+    expect(formatDateRange('2026-12-30', '2027-01-02', '2027-01-01')).toBe(
+      'ons 30. des. 2026 – lør 2. jan.',
+    )
+  })
 })
 
 describe('monthWindow', () => {
