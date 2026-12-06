@@ -4,7 +4,8 @@ import { useCanEditReservation } from '@/features/reservations/api/useCanReserve
 /**
  * The state a page needs to open `EditReservationPopup` from a reservation card.
  * `editReservation` is the card's `onEdit`: undefined when the user may not edit, so the card is
- * not tappable. `editorProps` is spread on the popup; the page adds its own `onChanged`.
+ * not tappable. `editorProps` is spread on the popup. The page adds no reload for a change: pages
+ * that show reservations refetch through `useOnReservationsChanged`.
  * The id stays while the popup closes, so its content does not change during the slide away.
  */
 export function useEditReservation() {

@@ -158,4 +158,16 @@ describe('useMonthReservations', () => {
 
     expect(result.current.state).toMatchObject({ groups: { nextReservations: [{ id: 'new' }] } })
   })
+
+  it('does not fetch while disabled', async () => {
+    vi.stubGlobal('fetch', fetchMock)
+    const { result } = renderHook(() => useMonthReservations('2026-12-01', false))
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(result.current.state).toEqual({ status: 'loading' })
+  })
 })

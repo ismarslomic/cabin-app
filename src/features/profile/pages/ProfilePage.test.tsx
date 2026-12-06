@@ -113,7 +113,7 @@ describe('profile', () => {
     stubApi({ me: () => (fail ? new Response(null, { status: 500 }) : Response.json(profile)) })
     const user = await openProfile()
 
-    await screen.findByText('Kunne ikke hente profilen.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Kunne ikke hente profilen.')
     fail = false
     await user.click(screen.getByRole('link', { name: 'Prøv igjen' }))
 

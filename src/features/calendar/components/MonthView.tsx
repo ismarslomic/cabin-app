@@ -3,23 +3,20 @@ import { useRef, type Ref } from 'react'
 import MonthCalendar, {
   type MonthCalendarHandle,
 } from '@/features/calendar/components/MonthCalendar.tsx'
-import { stayOnDay, type MonthCard, type Stay } from '@/features/calendar/lib/month-model.ts'
-import { ReservationCard, ReservationCardSkeleton } from '@/features/reservations/index.ts'
+import ReservationCards from '@/features/calendar/components/ReservationCards.tsx'
+import ReservationsStatus, {
+  type CardsState,
+} from '@/features/calendar/components/ReservationsStatus.tsx'
+import { stayOnDay, type Stay } from '@/features/calendar/lib/month-model.ts'
 import { monthName } from '@/shared/lib/dates.ts'
-import ErrorState from '@/shared/ui/ErrorState.tsx'
 import './MonthView.css'
-
-export type MonthList =
-  | { status: 'loading' }
-  | { status: 'error' }
-  | { status: 'ready'; cards: MonthCard[] }
 
 interface MonthViewProps {
   /** The month the cards are for, as its first day (`yyyy-MM-01`). */
   month: string
   /** The stays drawn in the grid. They can be those of the previous month while this one loads. */
   stays: Stay[]
-  list: MonthList
+  list: CardsState
   /** Whether another month than today's is shown: then "I dag" is offered above the grid. */
   awayFromToday: boolean
   onToday: () => void
@@ -70,35 +67,13 @@ export default function MonthView({
         />
       </Block>
       <div className="month-cards">
-        {list.status === 'loading' && (
-          <>
-            <ReservationCardSkeleton />
-            <ReservationCardSkeleton />
-          </>
-        )}
-        {list.status === 'error' && (
-          <ErrorState message="Kunne ikke hente besøkene." onRetry={onRetry} />
-        )}
+        <ReservationsStatus state={list} onRetry={onRetry} />
         {list.status === 'ready' && list.cards.length === 0 && (
           <Block className="text-align-center">
             <p>Ingen besøk i {monthName(month)}</p>
           </Block>
         )}
-        {list.status === 'ready' &&
-          list.cards.map(({ reservation, kind, title, statusText }) => (
-            <ReservationCard
-              key={reservation.id}
-              reservationId={reservation.id}
-              title={title}
-              kind={kind}
-              startDate={reservation.startDate}
-              endDate={reservation.endDate}
-              guests={reservation.guests}
-              statusText={statusText}
-              order={reservation.reservationOrderInYear}
-              onEdit={onEdit}
-            />
-          ))}
+        {list.status === 'ready' && <ReservationCards cards={list.cards} onEdit={onEdit} />}
       </div>
     </div>
   )

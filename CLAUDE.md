@@ -73,12 +73,18 @@ Group by feature, not by technical layer. Full rules in `README.md` ("Folder str
 
 ## Dates and times
 
-- Use `date-fns` and `@date-fns/tz` through `shared/lib/dates.ts` (generic helpers, how dates are written, today in Oslo) and `shared/lib/times.ts` (Oslo time of day to UTC instants) and `features/reservations/lib/times.ts` (the times a reservation may have); never hand-write date arithmetic, DST, time zone code or month and weekday lists. Dates are `yyyy-MM-dd` strings, times are Oslo time (`Europe/Oslo`), and the API gets UTC instants. "Today" is always `todayInOslo()`, never the device's date. Dates are written by `formatDate`/`formatDateRange` (year only when it is not the current year). See the "Dates and time zones" gotcha in `README.md`.
+- Use `date-fns` and `@date-fns/tz` through `shared/lib/dates.ts` (generic helpers, how dates are written, today in Oslo) and `shared/lib/times.ts` (Oslo time of day to UTC instants) and `features/reservations/lib/times.ts` (the times a reservation may have); never hand-write date arithmetic, DST, time zone code or month and weekday lists. Dates are `yyyy-MM-dd` strings, times are Oslo time (`Europe/Oslo`), and the API gets UTC instants. "Today" is always `todayInOslo()`, never the device's date. Dates are written by `formatDate`/`formatDateRange` (year only when it is not the current year); `formatMonthYear` always writes the year. See the "Dates and time zones" gotcha in `README.md`.
 
 ## Icons
 
 - Use `lucide-react` only; import each icon by name (`import { House } from 'lucide-react'`). Never `import *` or look icons up by string, which breaks tree-shaking.
 - No hard-coded colors (icons use `currentColor`). Icon-only controls need an `aria-label` on the control.
+
+## Data shared between tabs
+
+- Framework7 keeps every tab's page mounted. A page that loads its data once will show stale data after a change made on another tab. Never fix that with a reload in a popup callback, a tab-show hook or a manual refresh.
+- Follow the invalidation pattern ("Data shared between tabs" in `README.md`): the code that changes data calls the feature's `notify<Things>Changed()` (wrapper around `invalidate(topic)` in `shared/lib/invalidation.ts`; in the API function after the API said OK, and in a popup for a case the API cannot see, such as a reservation that turned out to be gone); each data hook passes its silent reload to the feature's `useOn<Things>Changed(...)`. The topic string lives only in the feature's `<feature>-changed.ts`. Pages do not add their own reload to `onChanged`/`onCreated`. A listening data hook numbers its requests and ignores late answers (copy `useReservationGroups`/`useHomeStats`).
+- New feature that shows reservations, or numbers made of them: use `useOnReservationsChanged` from `features/reservations/index.ts` in its data hook. New kind of data: a new `<feature>-changed.ts` and a test that it notifies on success only.
 
 ## Error feedback
 
@@ -92,7 +98,8 @@ Group by feature, not by technical layer. Full rules in `README.md` ("Folder str
 2. Pages: `<Page>` at the root, Framework7 components inside, Norwegian UI text, `lucide-react` icons.
 3. Export the routes from `features/<name>/index.ts` and add them to `src/app/routes.ts`.
 4. Write tests next to the code. Run `pnpm check`.
-5. Update `README.md` if the feature adds a tool, a convention or a gotcha.
+5. If the feature shows data that another tab can change (or changes data other tabs show), follow "Data shared between tabs".
+6. Update `README.md` if the feature adds a tool, a convention or a gotcha.
 
 ## Workflow
 

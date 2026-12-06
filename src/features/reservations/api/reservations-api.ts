@@ -4,17 +4,22 @@ import type {
   ReservationList,
   ReservationUpdate,
 } from '@/features/reservations/api/types.ts'
+import { notifyReservationsChanged } from '@/features/reservations/api/reservations-changed.ts'
 import { ensureOk } from '@/shared/lib/api-error.ts'
 import { appFetch } from '@/shared/lib/http.ts'
 
 /**
  * Reservations that overlap the window, grouped as in the live stats: the previous, the current
  * and the next ones, each sorted by start time. `from` is the first day (inclusive), `to` the day
- * after the last day (exclusive), both `yyyy-MM-dd` (UTC dates).
+ * after the last day (exclusive), both `yyyy-MM-dd` (UTC dates). Without a window the API returns
+ * every reservation the caller may see.
  */
-export async function fetchReservationGroups(from: string, to: string): Promise<ReservationList> {
-  const query = new URLSearchParams({ from, to })
-  const response = await appFetch(`/api/reservations?${query.toString()}`, {
+export async function fetchReservationGroups(from?: string, to?: string): Promise<ReservationList> {
+  const query = new URLSearchParams()
+  if (from !== undefined) query.set('from', from)
+  if (to !== undefined) query.set('to', to)
+  const queryString = query.size > 0 ? `?${query.toString()}` : ''
+  const response = await appFetch(`/api/reservations${queryString}`, {
     headers: { Accept: 'application/json' },
   })
   await ensureOk(response)
@@ -44,6 +49,7 @@ export async function createReservation(request: ReservationCreate): Promise<voi
     body: JSON.stringify(request),
   })
   await ensureOk(response)
+  notifyReservationsChanged()
 }
 
 /** One reservation by id, with its current `version`. Ids can start with `_`, so they are encoded. */
@@ -67,6 +73,7 @@ export async function updateReservation(id: string, request: ReservationUpdate):
     body: JSON.stringify(request),
   })
   await ensureOk(response)
+  notifyReservationsChanged()
 }
 
 /** Deletes a reservation. `version` is the version that was read: an outdated one gives 412. */
@@ -79,4 +86,5 @@ export async function deleteReservation(id: string, version: number): Promise<vo
     },
   )
   await ensureOk(response)
+  notifyReservationsChanged()
 }

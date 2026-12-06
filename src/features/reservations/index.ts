@@ -1,5 +1,9 @@
 // What other features may use of the reservations feature.
 export { fetchReservationGroups } from '@/features/reservations/api/reservations-api.ts'
+export {
+  notifyReservationsChanged,
+  useOnReservationsChanged,
+} from '@/features/reservations/api/reservations-changed.ts'
 export type { Reservation, ReservationList } from '@/features/reservations/api/types.ts'
 export { useCanReserve } from '@/features/reservations/api/useCanReserve.ts'
 export { useEditReservation } from '@/features/reservations/api/useEditReservation.ts'

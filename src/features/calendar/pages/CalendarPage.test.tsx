@@ -44,6 +44,17 @@ const next = reservation('next', { start: '2026-12-10', end: '2026-12-12' }, { d
 
 const december = reservationList({ previous: [past], current: [current], next: [next] })
 
+// Every reservation, as the list view asks for them (oldest previous first, as the API gives them).
+const lastYear = reservation('last-year', { start: '2025-12-28', end: '2025-12-30' })
+const crossing = reservation('crossing', { start: '2026-10-30', end: '2026-11-02' })
+const novemberEarly = reservation('november-early', { start: '2026-11-02', end: '2026-11-04' })
+const novemberLate = reservation('november-late', { start: '2026-11-20', end: '2026-11-22' })
+const history = reservationList({
+  previous: [lastYear, crossing, novemberEarly, novemberLate, past],
+  current: [current],
+  next: [next, reservation('later', { start: '2027-01-08', end: '2027-01-10' }, { daysUntil: 34 })],
+})
+
 const editorGuests = [
   { id: 'g1', firstName: 'Kari', lastName: 'Test', isFamily: true },
   { id: 'g2', firstName: 'Ola', lastName: 'Test', isFamily: true },
@@ -73,9 +84,16 @@ interface Stub {
   role?: Role
   /** The answer for a month, by its window; December by default, an empty month otherwise. */
   month?: (from: string) => Promise<Response> | Response
+  /** The answer for every reservation (no window), as the list view asks; `history` by default. */
+  all?: () => Promise<Response> | Response
   create?: () => Response
   del?: () => Response
 }
+
+// How many times every reservation was asked for (no window).
+const allCalls = () =>
+  vi.mocked(fetch).mock.calls.filter((call) => call[0] === '/api/reservations' && !call[1]?.method)
+    .length
 
 // The URL of a month's list: the two editors also ask for the booked days with another window.
 const monthCalls = (from: string) =>
@@ -89,6 +107,7 @@ const monthCalls = (from: string) =>
 function stubApi({
   role = 'FAMILY_USER',
   month = (from) => Response.json(from === '2026-12-01' ? december : reservationList()),
+  all = () => Response.json(history),
   create = () => Response.json({ id: 'new' }, { status: 201 }),
   del = () => new Response(null, { status: 204 }),
 }: Stub = {}) {
@@ -100,6 +119,7 @@ function stubApi({
       if (url === '/api/me') return Promise.resolve(Response.json({ id: 'g1', role }))
       if (url === '/api/guests') return Promise.resolve(Response.json(editorGuests))
       if (url === '/api/reservations' && init?.method === 'POST') return Promise.resolve(create())
+      if (url === '/api/reservations') return Promise.resolve(all())
       if (byId?.[1] && init?.method === 'DELETE') return Promise.resolve(del())
       if (byId?.[1]) return Promise.resolve(Response.json(stored(byId[1])))
       const monthMatch = /^\/api\/reservations\?from=([\d-]+)&to=([\d-]+)$/.exec(url)
@@ -448,20 +468,270 @@ describe('CalendarPage', () => {
     })
   })
 
-  it('shows a placeholder for Liste and År, and the month again for Måned', async () => {
-    stubApi()
-    const { container, user } = renderPage()
-    await cardByTitle('Neste besøk')
+  describe('the Liste view', () => {
+    const cardIds = (root: ParentNode) =>
+      Array.from(root.querySelectorAll<HTMLElement>('.reservation-card')).map(
+        (card) => card.dataset.reservationId,
+      )
+    const section = (title: string) =>
+      screen.getByText(title).closest('.list-section') as HTMLElement
 
-    await user.click(screen.getByRole('link', { name: 'Liste' }))
-    expect(await screen.findByText('Innhold kommer snart.')).toBeInTheDocument()
-    expect(container.querySelector('.month-view')).toBeNull()
+    async function openList() {
+      stubApi()
+      const view = renderPage()
+      await cardByTitle('Neste besøk')
+      await view.user.click(screen.getByRole('link', { name: 'Liste' }))
+      await screen.findByText('Pågår nå (1)')
+      return view
+    }
 
-    await user.click(screen.getByRole('link', { name: 'År' }))
-    expect(screen.getByText('Innhold kommer snart.')).toBeInTheDocument()
+    it('has only Måned and Liste in the switcher', async () => {
+      stubApi()
+      renderPage()
+      await cardByTitle('Neste besøk')
 
-    await user.click(screen.getByRole('link', { name: 'Måned' }))
-    expect(await cardByTitle('Neste besøk')).toBeInTheDocument()
-    expect(container.querySelectorAll('.calendar')).toHaveLength(1)
+      expect(screen.getByRole('link', { name: 'Måned' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Liste' })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'År' })).not.toBeInTheDocument()
+    })
+
+    it('asks once for every reservation and shows them in sections with their counts', async () => {
+      const { container } = await openList()
+
+      expect(allCalls()).toBe(1)
+      expect(container.querySelector('.month-view')).toBeNull()
+      expect(cardIds(section('Pågår nå (1)'))).toEqual(['current'])
+      expect(cardIds(section('Neste (2)'))).toEqual(['next', 'later'])
+      expect(within(section('Pågår nå (1)')).getByText('Gjeldende besøk')).toBeInTheDocument()
+      expect(within(section('Neste (2)')).getAllByText('Neste besøk')).toHaveLength(2)
+    })
+
+    it('groups the previous visits by month, newest first, a stay once in its start month', async () => {
+      const { container } = await openList()
+
+      const titles = Array.from(container.querySelectorAll('.list-section .block-title')).map(
+        (title) => title.textContent,
+      )
+      expect(titles).toEqual([
+        'Pågår nå (1)',
+        'Neste (2)',
+        'Besøk i desember 2026 (1)',
+        'Besøk i november 2026 (2)',
+        'Besøk i oktober 2026 (1)',
+        'Besøk i desember 2025 (1)',
+      ])
+      expect(cardIds(section('Besøk i november 2026 (2)'))).toEqual([
+        'november-late',
+        'november-early',
+      ])
+      expect(cardIds(section('Besøk i oktober 2026 (1)'))).toEqual(['crossing'])
+    })
+
+    it('draws only the sections that have a visit', async () => {
+      stubApi({ all: () => Response.json(reservationList({ previous: [past] })) })
+      const { user } = renderPage()
+      await cardByTitle('Tidligere besøk')
+
+      await user.click(screen.getByRole('link', { name: 'Liste' }))
+
+      expect(await screen.findByText('Besøk i desember 2026 (1)')).toBeInTheDocument()
+      expect(screen.queryByText(/^Pågår nå/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/^Neste \(/)).not.toBeInTheDocument()
+    })
+
+    it('says so when there is no visit at all', async () => {
+      stubApi({
+        month: () => Response.json(reservationList()),
+        all: () => Response.json(reservationList()),
+      })
+      const { user } = renderPage()
+      await screen.findByText('Ingen besøk i desember')
+
+      await user.click(screen.getByRole('link', { name: 'Liste' }))
+
+      expect(await screen.findByText('Ingen besøk')).toBeInTheDocument()
+    })
+
+    it('shows skeleton cards while loading', async () => {
+      stubApi({ all: () => new Promise<Response>(() => undefined) })
+      const { container, user } = renderPage()
+      await cardByTitle('Neste besøk')
+
+      await user.click(screen.getByRole('link', { name: 'Liste' }))
+
+      await waitFor(() => {
+        expect(container.querySelectorAll('.list-view .skeleton-text').length).toBeGreaterThan(0)
+      })
+    })
+
+    it('shows an error with a retry, and the sections after a retry that works', async () => {
+      let failing = true
+      stubApi({
+        all: () =>
+          failing ? Response.json({ code: 'X' }, { status: 500 }) : Response.json(history),
+      })
+      const { user } = renderPage()
+      await cardByTitle('Neste besøk')
+      await user.click(screen.getByRole('link', { name: 'Liste' }))
+      expect(await screen.findByText('Kunne ikke hente besøkene.')).toBeInTheDocument()
+
+      failing = false
+      await user.click(screen.getByRole('link', { name: 'Prøv igjen' }))
+
+      expect(await screen.findByText('Pågår nå (1)')).toBeInTheDocument()
+      expect(screen.queryByText('Kunne ikke hente besøkene.')).not.toBeInTheDocument()
+    })
+
+    it('fetches the month again, not the list, when Måned is shown again', async () => {
+      const { container, user } = await openList()
+      const monthBefore = monthCalls('2026-12-01')
+
+      await user.click(screen.getByRole('link', { name: 'Måned' }))
+
+      expect(await cardByTitle('Neste besøk')).toBeInTheDocument()
+      expect(container.querySelectorAll('.calendar')).toHaveLength(1)
+      expect(container.querySelector('.list-view')).toBeNull()
+      expect(monthCalls('2026-12-01')).toBe(monthBefore + 1)
+      expect(allCalls()).toBe(1)
+    })
+
+    it("starts on today's month when Måned is shown again", async () => {
+      stubApi()
+      const { container, user } = renderPage()
+      await cardByTitle('Neste besøk')
+      await user.click(nextMonth(container))
+      await endTransition(container)
+      await screen.findByText('Ingen besøk i januar')
+
+      await user.click(screen.getByRole('link', { name: 'Liste' }))
+      await screen.findByText('Pågår nå (1)')
+      await user.click(screen.getByRole('link', { name: 'Måned' }))
+
+      expect(await cardByTitle('Neste besøk')).toBeInTheDocument()
+      expect(monthValue(container)).toBe('desember')
+      expect(screen.queryByText('Ingen besøk i januar')).not.toBeInTheDocument()
+    })
+
+    it('does not flash the stays from before when Måned is shown again', async () => {
+      let hold = false
+      stubApi({
+        month: () => (hold ? new Promise<Response>(() => undefined) : Response.json(december)),
+      })
+      const { container, user } = renderPage()
+      await cardByTitle('Neste besøk')
+      await user.click(screen.getByRole('link', { name: 'Liste' }))
+      await screen.findByText('Pågår nå (1)')
+      hold = true
+
+      await user.click(screen.getByRole('link', { name: 'Måned' }))
+
+      await waitFor(() => {
+        expect(container.querySelectorAll('.month-cards .skeleton-text').length).toBeGreaterThan(0)
+      })
+      expect(dayCell(container, '2026-12-11')).not.toHaveClass('cabin-day-next')
+    })
+
+    it('never shows the month when its answer arrives after switching to Liste', async () => {
+      const answerMonth: ((response: Response) => void)[] = []
+      stubApi({
+        month: () =>
+          new Promise<Response>((resolve) => {
+            answerMonth.push(resolve)
+          }),
+      })
+      const { container, user } = renderPage()
+      await waitFor(() => {
+        expect(answerMonth.length).toBeGreaterThan(0)
+      })
+
+      await user.click(screen.getByRole('link', { name: 'Liste' }))
+      await screen.findByText('Pågår nå (1)')
+      await act(async () => {
+        const monthOnly = reservation('month-only', { start: '2026-12-20', end: '2026-12-21' })
+        for (const answer of answerMonth) {
+          answer(Response.json(reservationList({ next: [monthOnly] })))
+        }
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+
+      expect(container.querySelector('.month-view')).toBeNull()
+      expect(cardIds(container.querySelector('.list-view') as HTMLElement)).not.toContain(
+        'month-only',
+      )
+    })
+
+    it('fetches the list again on pull-to-refresh', async () => {
+      const { container } = await openList()
+      const before = allCalls()
+      const monthBefore = monthCalls('2026-12-01')
+      const done = vi.fn()
+
+      await act(async () => {
+        const content = container.querySelector('.page[data-name="calendar"] .page-content')
+        f7.emit('ptrRefresh', content, done)
+        await Promise.resolve()
+      })
+
+      await waitFor(() => {
+        expect(allCalls()).toBe(before + 1)
+      })
+      expect(monthCalls('2026-12-01')).toBe(monthBefore)
+    })
+
+    it('fetches the list again after a reservation is created with the "+"', async () => {
+      const { user } = await openList()
+      await user.click(screen.getByRole('link', { name: 'Ny reservasjon' }))
+      expect(await screen.findByText('Ny reservasjon', {}, { timeout: 3000 })).toBeInTheDocument()
+      const before = allCalls()
+
+      await user.click(await screen.findByRole('link', { name: 'Opprett' }, { timeout: 3000 }))
+
+      await waitFor(() => {
+        expect(allCalls()).toBeGreaterThan(before)
+      })
+    })
+
+    it('has no "I dag" link in the list', async () => {
+      stubApi()
+      const { container, user } = renderPage()
+      await cardByTitle('Neste besøk')
+      await user.click(nextMonth(container))
+      await endTransition(container)
+      await screen.findByRole('link', { name: 'I dag' })
+
+      await user.click(screen.getByRole('link', { name: 'Liste' }))
+
+      await screen.findByText('Pågår nå (1)')
+      expect(screen.queryByRole('link', { name: 'I dag' })).not.toBeInTheDocument()
+    })
+
+    it('opens the editor from a card, and fetches the list again after a delete', async () => {
+      const { user } = await openList()
+      await user.click(
+        within(section('Neste (2)')).getAllByRole('link', {
+          name: /Neste besøk/,
+        })[0] as HTMLElement,
+      )
+      await screen.findByText('Gjester (2)')
+      const before = allCalls()
+
+      await user.click(screen.getByRole('link', { name: 'Slett reservasjon' }))
+      await user.click(await screen.findByText('Slett'))
+
+      await waitFor(() => {
+        expect(allCalls()).toBeGreaterThan(before)
+      })
+    })
+
+    it('makes the cards plain text for a guest user', async () => {
+      stubApi({ role: 'GUEST_USER' })
+      const { user } = renderPage()
+      await screen.findByText('Neste besøk')
+      await user.click(screen.getByRole('link', { name: 'Liste' }))
+      await screen.findByText('Pågår nå (1)')
+      await profileLoaded()
+
+      expect(screen.queryByRole('link', { name: /Neste besøk/ })).not.toBeInTheDocument()
+    })
   })
 })

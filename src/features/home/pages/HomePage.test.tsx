@@ -9,6 +9,7 @@ import type {
   LiveStats,
   ReservationGuest,
 } from '@/features/home/api/stats-api.ts'
+import { notifyReservationsChanged } from '@/features/reservations/index.ts'
 import { loadProfile, resetProfileStore } from '@/features/profile/api/profile-store.ts'
 import { reloadForLogin } from '@/shared/lib/http.ts'
 import { resetFailureFeedback } from '@/shared/ui/failure-feedback.ts'
@@ -230,7 +231,10 @@ describe('HomePage', () => {
     )
     renderApp()
 
-    expect(await screen.findByText('Kunne ikke hente besøkene.')).toBeInTheDocument()
+    // The Kalender tab is mounted too and fails the same way: look at Home only.
+    await waitFor(() => {
+      expect(within(homePage()).getByText('Kunne ikke hente besøkene.')).toBeInTheDocument()
+    })
     await screen.findAllByText('Du har ikke tilgang til appen.')
     // The stats and the profile both failed: let every request settle before counting alerts.
     await act(async () => {
@@ -313,7 +317,10 @@ describe('HomePage', () => {
   it('offers a retry when the data cannot be loaded', async () => {
     renderApp()
 
-    expect(await screen.findByText('Kunne ikke hente besøkene.')).toBeInTheDocument()
+    // The Kalender tab is mounted too and fails the same way: look at Home only.
+    await waitFor(() => {
+      expect(within(homePage()).getByText('Kunne ikke hente besøkene.')).toBeInTheDocument()
+    })
     stubApi({})
     await userEvent.click(within(homePage()).getByRole('link', { name: 'Prøv igjen' }))
 
@@ -363,6 +370,28 @@ describe('HomePage', () => {
     expect(heroImage()).not.toBe(before)
     expect(done).toHaveBeenCalled()
     expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThan(callsBefore)
+  })
+
+  it('fetches the stats again, without a skeleton, when reservations change elsewhere in the app', async () => {
+    stubApi({})
+    renderApp()
+    await loaded()
+    const visits = () =>
+      within(
+        screen.getByText('Besøk', { selector: '.year-stat-label' }).closest('.card') as HTMLElement,
+      )
+    expect(visits().getByText('8')).toBeInTheDocument()
+
+    // A reservation was changed from another tab: the stats now say 9 visits.
+    stubApi({}, { ...year, visits: 9 })
+    act(() => {
+      notifyReservationsChanged()
+    })
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(visits().getByText('9')).toBeInTheDocument()
+    })
   })
 
   describe('editing a reservation', () => {

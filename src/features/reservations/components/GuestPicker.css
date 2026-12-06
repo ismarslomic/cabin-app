@@ -17,6 +17,6 @@
   top: 0;
   z-index: 10;
   padding-bottom: 8px;
-  background: color-mix(in srgb, var(--f7-page-bg-color) 55%, transparent);
-  backdrop-filter: saturate(180%) blur(16px);
+  background: color-mix(in srgb, var(--f7-page-bg-color) var(--cabin-glass-tint), transparent);
+  backdrop-filter: var(--cabin-glass-filter);
 }

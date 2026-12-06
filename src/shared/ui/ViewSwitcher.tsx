@@ -1,4 +1,5 @@
 import { Button, Segmented, Subnavbar } from 'framework7-react'
+import './ViewSwitcher.css'
 
 interface ViewSwitcherProps<T extends string> {
   options: readonly T[]
@@ -7,7 +8,8 @@ interface ViewSwitcherProps<T extends string> {
   onChange: (value: T) => void
 }
 
-// iOS segmented control for switching between views of the same page (e.g. Måned / Liste / År).
+// iOS segmented control for switching between views of the same page (e.g. the month and the
+// list view of the calendar).
 // Renders a Subnavbar, so it must be a child of <Navbar>; it stays pinned under the title (glass).
 export default function ViewSwitcher<T extends string>({
   options,

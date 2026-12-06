@@ -183,6 +183,18 @@ export function monthName(iso: string): string {
 }
 
 /**
+ * The month and year a date is in, in Norwegian and lower case. The year is always written
+ * (unlike `formatDate`), because it is used as a heading over a long history.
+ *
+ * @example
+ * formatMonthYear('2026-11-15') // 'november 2026'
+ * formatMonthYear('2027-01-01') // 'januar 2027'
+ */
+export function formatMonthYear(iso: string): string {
+  return format(parseISO(iso), 'LLLL yyyy', { locale: nb })
+}
+
+/**
  * Whether two dates are in the same month of the same year.
  *
  * @example
