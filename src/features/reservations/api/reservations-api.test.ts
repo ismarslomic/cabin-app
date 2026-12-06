@@ -33,6 +33,15 @@ describe('reservations api', () => {
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/reservations?from=2026-11-23&to=2028-11-24')
   })
 
+  it('reads every reservation without a query string when no window is given', async () => {
+    const groups = reservationList({ previous: [{ id: 'p' }], next: [{ id: 'n' }] })
+    fetchMock.mockResolvedValue(Response.json(groups))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(fetchReservationGroups()).resolves.toEqual(groups)
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/reservations')
+  })
+
   it('flattens the groups into one list sorted by start time, then id', async () => {
     const at = (id: string, startTime: string) => ({ id, startTime })
     fetchMock.mockResolvedValue(
