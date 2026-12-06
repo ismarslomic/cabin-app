@@ -7,6 +7,7 @@ import {
   formatDateRange,
   fromIsoDate,
   isDateWithin,
+  formatMonthYear,
   isoWeekday,
   isSameMonth,
   monthName,
@@ -138,6 +139,14 @@ describe('monthName', () => {
   it('names the month in Norwegian, in lower case', () => {
     expect(monthName('2026-12-15')).toBe('desember')
     expect(monthName('2026-05-01')).toBe('mai')
+  })
+})
+
+describe('formatMonthYear', () => {
+  it('writes the month in lower case and always the year', () => {
+    expect(formatMonthYear('2026-11-15')).toBe('november 2026')
+    expect(formatMonthYear('2027-01-01')).toBe('januar 2027')
+    expect(formatMonthYear('2026-05-31')).toBe('mai 2026')
   })
 })
 
