@@ -42,27 +42,9 @@
   display: block;
 }
 
-/* A tapped day gets Framework7's solid selected-day circle. Hide it like Framework7 does for range
-   days: the scroll to the card is the feedback. The selection itself is never cleared (Framework7
-   adds the tapped day after `dayClick`, and clearing later strips the pill classes). */
-.month-calendar .calendar-day-selected .calendar-day-number {
-  background-color: transparent;
-  color: inherit;
-}
-
-/* The hidden circle must not take the today marker with it: a tapped today keeps Framework7's
-   gray marker (a middle day of a range has none, with or without a tap). */
-.month-calendar
-  .calendar-day-today.calendar-day-selected:not(.calendar-day-selected-range)
-  .calendar-day-number {
-  background-color: var(--f7-calendar-today-bg-color);
-  color: var(--f7-calendar-today-text-color, var(--f7-theme-color));
-}
-
 /* A one-day stay: Framework7 has no class for it (a left and a right cap on one day draw nothing),
    so the day number gets the same tint as the pills. */
-.month-calendar .cabin-day-single .calendar-day-number,
-.month-calendar .cabin-day-single.calendar-day-selected .calendar-day-number {
+.month-calendar .cabin-day-single .calendar-day-number {
   background-color: color-mix(in srgb, var(--f7-calendar-selected-bg-color) 20%, transparent);
   color: inherit;
 }

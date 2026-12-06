@@ -157,6 +157,21 @@ describe('MonthCalendar', () => {
     )
   })
 
+  it('keeps every pill day after several taps on the same stay', async () => {
+    const { container } = setup({ stays: [stay('r', '2026-12-08', '2026-12-10')] })
+    await waitFor(() => {
+      expect(dayCell(container, '2026-12-09')).toHaveClass('cabin-day-next')
+    })
+
+    await userEvent.click(dayCell(container, '2026-12-08'))
+    await userEvent.click(dayCell(container, '2026-12-09'))
+    await userEvent.click(dayCell(container, '2026-12-10'))
+
+    expect(dayCell(container, '2026-12-08')).toHaveClass('calendar-day-selected-left')
+    expect(dayCell(container, '2026-12-09')).toHaveClass('calendar-day-selected-range')
+    expect(dayCell(container, '2026-12-10')).toHaveClass('calendar-day-selected-right')
+  })
+
   it('reports the new month as its first day, and goes back to today', async () => {
     const { container, ref, onMonthChange } = setup()
     await waitFor(() => {
