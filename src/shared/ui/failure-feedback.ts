@@ -45,7 +45,9 @@ export function resetFailureFeedback(): void {
 /**
  * Handles the failures that look the same everywhere: an expired session reloads the page for the
  * login (no message), no access shows a single-button alert, and, when asked, no network shows a
- * top toast. Returns true when the failure was handled; a feature handles the rest itself.
+ * top toast. Returns true when the failure was handled; a feature handles the rest itself. An
+ * expired session is not handled (`false`) when the loop guard in `reloadForLogin` held the reload
+ * back.
  *
  * @example
  * if (handleCommonFailure(classifyFailure(error), { networkToast: true })) return
@@ -56,8 +58,8 @@ export function handleCommonFailure(
 ): boolean {
   switch (failure.kind) {
     case 'session':
-      reloadForLogin()
-      return true
+      // Not reloading (the loop guard): the caller shows its normal error.
+      return reloadForLogin()
     case 'forbidden':
       showNoAccessAlert(onForbiddenDismissed)
       return true
@@ -86,6 +88,6 @@ export function handleLoadFailure(
   options: { onForbiddenDismissed?: () => void } = {},
 ): 'loading' | 'error' {
   const failure = classifyFailure(error)
-  handleCommonFailure(failure, options)
-  return failure.kind === 'session' ? 'loading' : 'error'
+  const handled = handleCommonFailure(failure, options)
+  return failure.kind === 'session' && handled ? 'loading' : 'error'
 }

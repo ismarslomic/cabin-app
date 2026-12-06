@@ -13,7 +13,7 @@ import { reservationList } from '@/test/reservation-list.ts'
 
 vi.mock('@/shared/lib/http.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/http.ts')>()),
-  reloadForLogin: vi.fn(),
+  reloadForLogin: vi.fn(() => true),
 }))
 
 const fetchMock = vi.fn()
@@ -130,7 +130,7 @@ describe('NewReservationPopup', () => {
     resetGuestsCache()
     resetProfileStore()
     resetFailureFeedback()
-    vi.mocked(reloadForLogin).mockReset()
+    vi.mocked(reloadForLogin).mockReset().mockReturnValue(true)
   })
 
   it('shows the coming weekend with the default times', async () => {

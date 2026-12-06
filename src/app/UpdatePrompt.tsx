@@ -2,12 +2,8 @@ import { f7ready } from 'framework7-react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { useCallback, useEffect, useState } from 'react'
 import { registerAppRefresh } from '@/shared/lib/app-refresh.ts'
-import {
-  applyUpdate,
-  checkForUpdate,
-  signInAgain,
-  UPDATE_CHECK_INTERVAL_MS,
-} from '@/app/update-check.ts'
+import { signInAgain } from '@/shared/lib/http.ts'
+import { applyUpdate, checkForUpdate, UPDATE_CHECK_INTERVAL_MS } from '@/app/update-check.ts'
 
 // Tells the user, with Framework7 toasts, when a new version is ready or the login session has
 // expired. While the app is open it also looks for new versions regularly.
