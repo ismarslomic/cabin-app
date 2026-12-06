@@ -34,6 +34,12 @@
   --cabin-warning: #a35400;
   --cabin-muted: #566678;
 
+  /* Glass: the translucent page-colored tint (a share of `--f7-page-bg-color`, so it follows light and
+     dark where it is used) and the blur behind pinned bars. Used by the guest picker's pinned block and
+     the navbar of the pages with a view switcher. */
+  --cabin-glass-tint: 55%;
+  --cabin-glass-filter: saturate(180%) blur(16px);
+
   /* Reservation states, shared by Home and Calendar: past, current (at the cabin now), next. */
   --cabin-past: #566678;
   --cabin-current: #17794a;

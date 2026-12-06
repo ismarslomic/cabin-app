@@ -1,0 +1,16 @@
+/* Cards scroll under a transparent navbar. Framework7 only fades a faint tint and a 2px blur there
+   (on two pseudo-elements), so the content runs through the switcher and the buttons. Every navbar
+   that holds a view switcher gets the same glass as the guest picker's pinned block
+   (`.guest-picker-top`), on the background element itself: a translucent page-colored tint and a real
+   blur, no fade. The switcher hangs below the navbar's own background, so it is stretched to cover it
+   too, with the same 8px of padding under it. */
+.navbar:has(.subnavbar) .navbar-bg {
+  height: calc(100% + var(--f7-subnavbar-height) + 8px);
+  background: color-mix(in srgb, var(--f7-page-bg-color) var(--cabin-glass-tint), transparent);
+  backdrop-filter: var(--cabin-glass-filter);
+}
+
+.navbar:has(.subnavbar) .navbar-bg::before,
+.navbar:has(.subnavbar) .navbar-bg::after {
+  display: none;
+}

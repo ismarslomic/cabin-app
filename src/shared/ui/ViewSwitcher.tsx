@@ -1,4 +1,5 @@
 import { Button, Segmented, Subnavbar } from 'framework7-react'
+import './ViewSwitcher.css'
 
 interface ViewSwitcherProps<T extends string> {
   options: readonly T[]
