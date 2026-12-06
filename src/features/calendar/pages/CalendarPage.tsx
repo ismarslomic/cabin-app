@@ -3,7 +3,8 @@ import { Plus } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { useMonthReservations } from '@/features/calendar/api/useMonthReservations.ts'
 import type { MonthCalendarHandle } from '@/features/calendar/components/MonthCalendar.tsx'
-import MonthView, { type MonthList } from '@/features/calendar/components/MonthView.tsx'
+import MonthView from '@/features/calendar/components/MonthView.tsx'
+import type { CardsState } from '@/features/calendar/components/ReservationsStatus.tsx'
 import { cardsOf, stays as staysOf } from '@/features/calendar/lib/month-model.ts'
 import {
   EditReservationPopup,
@@ -39,7 +40,7 @@ export default function CalendarPage() {
   else if (state.status === 'error' && shown) setShown(undefined)
   const stays = useMemo(() => (shown ? staysOf(shown) : []), [shown])
 
-  const list = useMemo<MonthList>(
+  const list = useMemo<CardsState>(
     () =>
       state.status === 'ready'
         ? { status: 'ready', cards: cardsOf(state.groups) }
