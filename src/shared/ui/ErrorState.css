@@ -1,0 +1,13 @@
+/* The icon is muted: the error is announced by the symbol and the text, not by an alarming color. */
+.error-state .error-state-icon {
+  display: block;
+  margin: 24px auto 12px;
+  color: var(--cabin-muted);
+}
+
+/* A button as wide as its text, not the full width of the block: it is the one action of the screen. */
+.error-state .button {
+  display: inline-flex;
+  padding: 0 24px;
+  min-height: 44px;
+}

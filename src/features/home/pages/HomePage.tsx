@@ -1,4 +1,4 @@
-import { Block, BlockTitle, Button, Navbar, NavTitle } from 'framework7-react'
+import { BlockTitle, Navbar, NavTitle } from 'framework7-react'
 import { useState } from 'react'
 import { useHomeStats } from '@/features/home/api/useHomeStats.ts'
 import EmptyReservations from '@/features/home/components/EmptyReservations.tsx'
@@ -18,6 +18,7 @@ import {
   useEditReservation,
 } from '@/features/reservations/index.ts'
 import AppPage from '@/shared/ui/AppPage.tsx'
+import ErrorState from '@/shared/ui/ErrorState.tsx'
 import './HomePage.css'
 
 export default function HomePage() {
@@ -49,18 +50,12 @@ export default function HomePage() {
       <HomeHero hero={hero} />
       {state.status === 'loading' && <HomeSkeleton />}
       {state.status === 'error' && (
-        <div role="alert">
-          <Block className="text-align-center">
-            <p>Kunne ikke hente besøkene.</p>
-            <Button
-              onClick={() => {
-                void reload()
-              }}
-            >
-              Prøv igjen
-            </Button>
-          </Block>
-        </div>
+        <ErrorState
+          message="Kunne ikke hente besøkene."
+          onRetry={() => {
+            void reload()
+          }}
+        />
       )}
       {state.status === 'ready' && (
         <>

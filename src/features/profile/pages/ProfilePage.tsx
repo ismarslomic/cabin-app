@@ -1,8 +1,9 @@
-import { Block, Button, Link, List, ListItem, Navbar, NavRight, Preloader } from 'framework7-react'
+import { Block, Link, List, ListItem, Navbar, NavRight, Preloader } from 'framework7-react'
 import { loadProfile, reloadProfile, useProfile } from '@/features/profile/api/profile-store.ts'
 import Avatar from '@/features/profile/components/Avatar.tsx'
 import { genderLabels, roleLabels } from '@/features/profile/labels.ts'
 import AppPage from '@/shared/ui/AppPage.tsx'
+import ErrorState from '@/shared/ui/ErrorState.tsx'
 
 export default function ProfilePage() {
   const { status, profile } = useProfile()
@@ -41,18 +42,12 @@ export default function ProfilePage() {
         </Block>
       )}
       {status === 'error' && (
-        <div role="alert">
-          <Block className="text-align-center">
-            <p>Kunne ikke hente profilen.</p>
-            <Button
-              onClick={() => {
-                void reloadProfile()
-              }}
-            >
-              Prøv igjen
-            </Button>
-          </Block>
-        </div>
+        <ErrorState
+          message="Kunne ikke hente profilen."
+          onRetry={() => {
+            void reloadProfile()
+          }}
+        />
       )}
     </AppPage>
   )

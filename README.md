@@ -120,7 +120,7 @@ Based on Apple's Human Interface Guidelines (Framework7 has no feedback guidance
 | Situation                                          | Use                                                                                                | Placement                               |
 | -------------------------------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------- |
 | Invalid field                                      | `ListInput` `errorMessage` + `errorMessageForce`                                                   | Under the field                         |
-| A page or section fails to load                    | `ErrorState` (message + "Prøv igjen")                                                              | Replaces the content                    |
+| A page or section fails to load                    | `ErrorState` (muted icon, neutral message, tonal "Prøv igjen"; never red text)                     | Replaces the content                    |
 | Save or action fails                               | Inline `Block` with the message                                                                    | Below the form, above the submit button |
 | Transient or background failure (network, refresh) | `f7.toast`, `position: 'top'`, `closeTimeout` ~5 s, `closeButton`                                  | Top                                     |
 | Destructive confirmation                           | `f7.dialog.confirm` or Action Sheet                                                                | Modal                                   |
