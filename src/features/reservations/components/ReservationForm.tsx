@@ -13,6 +13,7 @@ import type { PeriodProblem, SaveFailure } from '@/features/reservations/api/err
 import type { Guest, Reservation } from '@/features/reservations/api/types.ts'
 import GuestDetail from '@/features/reservations/components/GuestDetail.tsx'
 import GuestPicker from '@/features/reservations/components/GuestPicker.tsx'
+import CheckInOutSection from '@/features/reservations/components/CheckInOutSection.tsx'
 import GuestsSection from '@/features/reservations/components/GuestsSection.tsx'
 import '@/features/reservations/components/NewReservationPopup.css'
 import PeriodSection from '@/features/reservations/components/PeriodSection.tsx'
@@ -49,8 +50,9 @@ export interface ReservationFormTexts {
 
 /** What only an edit has. Its absence means a new reservation; `initialPeriod`/`initialGuests` are the loaded ones. */
 export interface ReservationFormEdit {
-  /** The reservation has a check-in or check-out: changing the times makes the server derive them again. */
-  hasCheckInOut: boolean
+  /** The registered check-in and check-out, shown in their own card; changing the times makes the server derive them again. */
+  checkIn?: Reservation['checkIn']
+  checkOut?: Reservation['checkOut']
   /** Deleting changes statistics (the reservation is over, or has a check-in or check-out). */
   deleteChangesStatistics: boolean
   /** The audit lines ("Opprettet av ...", "Endret av ..."), below the delete button. */
@@ -234,11 +236,12 @@ export default function ReservationForm({
         showQuickPicks={!edit}
         onChange={changePeriod}
       />
-      {edit?.hasCheckInOut && timesChanged && (
+      {(edit?.checkIn || edit?.checkOut) && timesChanged && (
         <div role="status">
           <BlockFooter>Innsjekk og utsjekk beregnes på nytt</BlockFooter>
         </div>
       )}
+      {edit && <CheckInOutSection checkIn={edit.checkIn} checkOut={edit.checkOut} today={today} />}
       <GuestsSection
         guests={guests}
         draftGuests={draftGuests}

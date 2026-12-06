@@ -1,0 +1,15 @@
+/* The day and time with what registered the event under them, right-aligned like the value of a row. */
+.check-event {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 4px 0;
+}
+
+.check-event-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--cabin-muted);
+  font-size: 14px;
+}

@@ -8,6 +8,24 @@ export function hasCheckInOut(reservation: Reservation): boolean {
   return reservation.checkIn != null || reservation.checkOut != null
 }
 
+// Indexed by any string: a source the backend adds later is not known here yet.
+const CHECK_SOURCE_TEXTS: Partial<Record<string, string>> = {
+  CHECK_IN_SENSOR: 'Via sensor',
+  VEHICLE_TRIP: 'Via bilturer',
+  CALENDAR_EVENT: 'Fra kalenderen',
+}
+
+/**
+ * What registered a check-in or check-out, as text; undefined for a source the app does not know.
+ *
+ * @example
+ * checkSourceText('VEHICLE_TRIP') // 'Via bilturer'
+ * checkSourceText('NEW_SOURCE') // undefined
+ */
+export function checkSourceText(source: string): string | undefined {
+  return CHECK_SOURCE_TEXTS[source]
+}
+
 /**
  * Whether deleting the reservation changes statistics: it is over, or it has a check-in or a
  * check-out.

@@ -165,6 +165,14 @@ describe('NewReservationPopup', () => {
     )
   })
 
+  it('has no check-in and check-out card', async () => {
+    stubReservations()
+    renderPopup()
+
+    expect(await screen.findByText('fre 27. nov.')).toBeInTheDocument()
+    expect(screen.queryByText('Innsjekk og utsjekk')).not.toBeInTheDocument()
+  })
+
   it('picks the weekend after with a quick pick', async () => {
     stubReservations()
     const user = userEvent.setup()
