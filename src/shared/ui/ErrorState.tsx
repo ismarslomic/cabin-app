@@ -14,7 +14,7 @@ export default function ErrorState({ message, onRetry }: ErrorStateProps) {
   return (
     <div role="alert" className="error-state">
       <Block className="text-align-center">
-        <TriangleAlert size={32} className="error-state-icon" />
+        <TriangleAlert size={32} className="error-state-icon" aria-hidden="true" />
         <p>{message}</p>
         <Button tonal round onClick={onRetry}>
           Prøv igjen

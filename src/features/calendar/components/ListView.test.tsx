@@ -56,6 +56,32 @@ describe('ListView', () => {
     expect(screen.getAllByText('Neste besøk')).toHaveLength(2)
   })
 
+  it('puts each card under its own header', async () => {
+    renderWithF7(
+      <ListView
+        onRetry={vi.fn()}
+        state={ready({
+          current: [card('c', 'current', 'Gjeldende besøk')],
+          next: [card('n1', 'next', 'Neste besøk'), card('n2', 'next', 'Neste besøk')],
+          months: [month('2026-11-01', 'p'), month('2025-12-01', 'q')],
+        })}
+      />,
+    )
+
+    await screen.findByText('Pågår nå (1)')
+    // A section has no role or name to query by, so its class is the handle.
+    const idsUnder = (header: string) =>
+      Array.from(
+        (
+          screen.getByText(header).closest('.list-section') as HTMLElement
+        ).querySelectorAll<HTMLElement>('.reservation-card'),
+      ).map((element) => element.dataset.reservationId)
+    expect(idsUnder('Pågår nå (1)')).toEqual(['c'])
+    expect(idsUnder('Neste (2)')).toEqual(['n1', 'n2'])
+    expect(idsUnder('Besøk i november 2026 (1)')).toEqual(['p'])
+    expect(idsUnder('Besøk i desember 2025 (1)')).toEqual(['q'])
+  })
+
   it('draws a section that has only the current visit', async () => {
     renderWithF7(
       <ListView
@@ -93,6 +119,7 @@ describe('ListView', () => {
       expect(container.querySelectorAll('.skeleton-text').length).toBeGreaterThan(0)
     })
     expect(screen.queryByText('Ingen besøk')).not.toBeInTheDocument()
+    expect(screen.queryByText('Kunne ikke hente besøkene.')).not.toBeInTheDocument()
   })
 
   it('shows the error and retries', async () => {
@@ -114,11 +141,12 @@ describe('ListView', () => {
     expect(screen.queryByRole('link', { name: /Neste besøk/ })).not.toBeInTheDocument()
   })
 
-  it('passes the reservation id of a tapped card, also in a month section', async () => {
+  it('passes the reservation id of a tapped card, in every kind of section', async () => {
     const onEdit = vi.fn()
     renderWithF7(
       <ListView
         state={ready({
+          current: [card('c', 'current', 'Gjeldende besøk')],
           next: [card('n1', 'next', 'Neste besøk')],
           months: [month('2026-11-01', 'p')],
         })}
@@ -127,10 +155,12 @@ describe('ListView', () => {
       />,
     )
 
-    await userEvent.click(await screen.findByRole('link', { name: /Neste besøk/ }))
+    await userEvent.click(await screen.findByRole('link', { name: /Gjeldende besøk/ }))
+    await userEvent.click(screen.getByRole('link', { name: /Neste besøk/ }))
     await userEvent.click(screen.getByRole('link', { name: /Tidligere besøk/ }))
 
-    expect(onEdit).toHaveBeenNthCalledWith(1, 'n1')
-    expect(onEdit).toHaveBeenNthCalledWith(2, 'p')
+    expect(onEdit).toHaveBeenNthCalledWith(1, 'c')
+    expect(onEdit).toHaveBeenNthCalledWith(2, 'n1')
+    expect(onEdit).toHaveBeenNthCalledWith(3, 'p')
   })
 })

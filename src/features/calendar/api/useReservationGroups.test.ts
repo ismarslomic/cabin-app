@@ -400,4 +400,93 @@ describe('useReservationGroups', () => {
       expect(result.current.state).toMatchObject({ groups: { nextReservations: [{ id: 'new' }] } })
     })
   })
+
+  describe('reload', () => {
+    it('works after the hook was disabled and enabled again', async () => {
+      let calls = 0
+      fetchMock.mockImplementation(() => Promise.resolve(answer(`r${++calls}`)))
+      vi.stubGlobal('fetch', fetchMock)
+      const { result, rerender } = renderHook(
+        ({ enabled }) => useReservationGroups(december, enabled),
+        { initialProps: { enabled: true } },
+      )
+      await waitFor(() => {
+        expect(result.current.state.status).toBe('ready')
+      })
+      rerender({ enabled: false })
+      rerender({ enabled: true })
+      await waitFor(() => {
+        expect(result.current.state.status).toBe('ready')
+      })
+      const before = calls
+
+      await act(async () => {
+        await result.current.reload()
+      })
+
+      expect(calls).toBe(before + 1)
+      expect(result.current.state).toMatchObject({
+        groups: { nextReservations: [{ id: `r${calls}` }] },
+      })
+    })
+
+    it('shows the error when a reload fails, and handles that failure once', async () => {
+      fetchMock.mockResolvedValueOnce(answer('first'))
+      fetchMock.mockResolvedValueOnce(Response.json({ code: 'X' }, { status: 500 }))
+      vi.stubGlobal('fetch', fetchMock)
+      const { result } = renderHook(() => useReservationGroups(december))
+      await waitFor(() => {
+        expect(result.current.state.status).toBe('ready')
+      })
+
+      await act(async () => {
+        await result.current.reload()
+      })
+
+      expect(result.current.state).toEqual({ status: 'error' })
+      expect(handleLoadFailure).toHaveBeenCalledOnce()
+    })
+
+    it('reloads the new range, and the older request cannot win, after a range change', async () => {
+      const resolvers: { url: string; resolve: (response: Response) => void }[] = []
+      fetchMock.mockImplementation(
+        (url: string) =>
+          new Promise<Response>((resolve) => {
+            resolvers.push({ url, resolve })
+          }),
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      const { result, rerender } = renderHook(({ range }) => useReservationGroups(range), {
+        initialProps: { range: december },
+      })
+      await waitFor(() => {
+        expect(resolvers).toHaveLength(1)
+      })
+      rerender({ range: january })
+      await waitFor(() => {
+        expect(resolvers).toHaveLength(2)
+      })
+
+      let reloaded = Promise.resolve()
+      act(() => {
+        reloaded = result.current.reload()
+      })
+      await waitFor(() => {
+        expect(resolvers).toHaveLength(3)
+      })
+      // The reload asks for the range now shown, and its answer is the newest.
+      expect(resolvers[2]?.url).toContain('from=2027-01-01')
+      await act(async () => {
+        resolvers[2]?.resolve(answer('reloaded'))
+        await reloaded
+        resolvers[1]?.resolve(answer('older'))
+        resolvers[0]?.resolve(answer('december'))
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+
+      expect(result.current.state).toMatchObject({
+        groups: { nextReservations: [{ id: 'reloaded' }] },
+      })
+    })
+  })
 })

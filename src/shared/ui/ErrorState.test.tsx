@@ -29,6 +29,7 @@ describe('ErrorState', () => {
 
     await screen.findByRole('alert')
     // The symbol is for the eye only: the text already says it, so it is hidden from screen readers.
+    // An svg has no role or name to query by, so its class is the handle.
     expect(container.querySelector('svg.error-state-icon')).toHaveAttribute('aria-hidden', 'true')
     const retry = screen.getByRole('link', { name: 'Prøv igjen' })
     expect(retry).toHaveClass('button-tonal')
