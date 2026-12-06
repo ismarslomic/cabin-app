@@ -9,7 +9,8 @@ export type CardsState =
   | { status: 'ready'; cards: MonthCard[] }
 
 interface ReservationsStatusProps {
-  state: CardsState
+  /** Any view state: only `status` is read, the view draws its own ready content. */
+  state: Pick<CardsState, 'status'>
   onRetry: () => void
 }
 

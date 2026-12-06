@@ -73,7 +73,7 @@ Group by feature, not by technical layer. Full rules in `README.md` ("Folder str
 
 ## Dates and times
 
-- Use `date-fns` and `@date-fns/tz` through `shared/lib/dates.ts` (generic helpers, how dates are written, today in Oslo) and `shared/lib/times.ts` (Oslo time of day to UTC instants) and `features/reservations/lib/times.ts` (the times a reservation may have); never hand-write date arithmetic, DST, time zone code or month and weekday lists. Dates are `yyyy-MM-dd` strings, times are Oslo time (`Europe/Oslo`), and the API gets UTC instants. "Today" is always `todayInOslo()`, never the device's date. Dates are written by `formatDate`/`formatDateRange` (year only when it is not the current year). See the "Dates and time zones" gotcha in `README.md`.
+- Use `date-fns` and `@date-fns/tz` through `shared/lib/dates.ts` (generic helpers, how dates are written, today in Oslo) and `shared/lib/times.ts` (Oslo time of day to UTC instants) and `features/reservations/lib/times.ts` (the times a reservation may have); never hand-write date arithmetic, DST, time zone code or month and weekday lists. Dates are `yyyy-MM-dd` strings, times are Oslo time (`Europe/Oslo`), and the API gets UTC instants. "Today" is always `todayInOslo()`, never the device's date. Dates are written by `formatDate`/`formatDateRange` (year only when it is not the current year); `formatMonthYear` always writes the year. See the "Dates and time zones" gotcha in `README.md`.
 
 ## Icons
 
