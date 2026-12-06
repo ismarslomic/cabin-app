@@ -2,12 +2,8 @@ import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import UpdatePrompt from '@/app/UpdatePrompt.tsx'
 import { refreshApp } from '@/shared/lib/app-refresh.ts'
-import {
-  applyUpdate,
-  checkForUpdate,
-  signInAgain,
-  UPDATE_CHECK_INTERVAL_MS,
-} from '@/app/update-check.ts'
+import { applyUpdate, checkForUpdate, UPDATE_CHECK_INTERVAL_MS } from '@/app/update-check.ts'
+import { signInAgain } from '@/shared/lib/http.ts'
 
 const sw = vi.hoisted(() => ({
   needRefresh: false,
@@ -22,6 +18,7 @@ const toast = vi.hoisted(() => ({
   create: vi.fn(),
 }))
 
+// noinspection JSUnusedGlobalSymbols: the properties are used by UpdatePrompt, not by this file
 vi.mock('virtual:pwa-register/react', () => ({
   useRegisterSW: (options: typeof sw.options) => {
     sw.options = options
@@ -35,8 +32,11 @@ vi.mock('@/app/update-check.ts', () => ({
   UPDATE_CHECK_INTERVAL_MS: 600_000,
   applyUpdate: vi.fn(() => Promise.resolve()),
   checkForUpdate: vi.fn(),
+}))
+vi.mock('@/shared/lib/http.ts', () => ({
   signInAgain: vi.fn(() => Promise.resolve()),
 }))
+// noinspection JSUnusedGlobalSymbols: the properties are used by UpdatePrompt, not by this file
 vi.mock('framework7-react', () => ({
   f7ready: (callback: (f7: unknown) => void) => callback({ toast }),
 }))

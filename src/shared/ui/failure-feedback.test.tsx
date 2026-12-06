@@ -16,7 +16,7 @@ import { renderWithF7 } from '@/test/render-f7.tsx'
 
 vi.mock('@/shared/lib/http.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/http.ts')>()),
-  reloadForLogin: vi.fn(),
+  reloadForLogin: vi.fn(() => true),
 }))
 
 // The Framework7 app must be running before `f7.dialog` and `f7.toast` exist.
@@ -34,8 +34,14 @@ const nextTick = () =>
 
 describe('handleCommonFailure', () => {
   afterEach(() => {
-    vi.mocked(reloadForLogin).mockReset()
+    vi.mocked(reloadForLogin).mockReset().mockReturnValue(true)
     resetFailureFeedback()
+  })
+
+  it('leaves a session failure to the caller when the loop guard held the reload back', () => {
+    vi.mocked(reloadForLogin).mockReturnValue(false)
+
+    expect(handleCommonFailure({ kind: 'session' })).toBe(false)
   })
 
   it('reloads for the login when the session has expired, without a message', async () => {
@@ -98,13 +104,19 @@ describe('handleCommonFailure', () => {
 
 describe('handleLoadFailure', () => {
   afterEach(() => {
-    vi.mocked(reloadForLogin).mockReset()
+    vi.mocked(reloadForLogin).mockReset().mockReturnValue(true)
     resetFailureFeedback()
   })
 
   it('keeps loading while the page reloads for the login', () => {
     expect(handleLoadFailure(new SessionExpiredError())).toBe('loading')
     expect(reloadForLogin).toHaveBeenCalledOnce()
+  })
+
+  it('shows an error, so the user can retry, when the loop guard held the reload back', () => {
+    vi.mocked(reloadForLogin).mockReturnValue(false)
+
+    expect(handleLoadFailure(new SessionExpiredError())).toBe('error')
   })
 
   it('shows an error after the no-access alert, so the user can retry', async () => {

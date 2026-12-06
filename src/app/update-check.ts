@@ -30,15 +30,6 @@ export async function checkForUpdate(
   }
 }
 
-/** Drops the service worker and its caches, then reloads so the request goes through the Access login. */
-export async function signInAgain(): Promise<void> {
-  const registrations = await navigator.serviceWorker.getRegistrations()
-  await Promise.all(registrations.map((registration) => registration.unregister()))
-  const cacheNames = await caches.keys()
-  await Promise.all(cacheNames.map((name) => caches.delete(name)))
-  window.location.reload()
-}
-
 interface ApplyUpdateOptions {
   /** From `useRegisterSW`: tells the waiting worker to take over. */
   updateServiceWorker: (reloadPage?: boolean) => Promise<void>

@@ -11,7 +11,7 @@ import { reservationList } from '@/test/reservation-list.ts'
 
 vi.mock('@/shared/lib/http.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/http.ts')>()),
-  reloadForLogin: vi.fn(),
+  reloadForLogin: vi.fn(() => true),
 }))
 
 const fetchMock = vi.fn()
@@ -125,7 +125,7 @@ describe('EditReservationPopup', () => {
     fetchMock.mockReset()
     resetGuestsCache()
     resetFailureFeedback()
-    vi.mocked(reloadForLogin).mockReset()
+    vi.mocked(reloadForLogin).mockReset().mockReturnValue(true)
     // A test may set it (jsdom has none); it must not leak into the next test.
     Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
     // A dialog that a test left open would keep the next one from opening.

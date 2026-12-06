@@ -16,7 +16,7 @@ import { reservationList } from '@/test/reservation-list.ts'
 
 vi.mock('@/shared/lib/http.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/http.ts')>()),
-  reloadForLogin: vi.fn(),
+  reloadForLogin: vi.fn(() => true),
 }))
 
 const guest = (id: string, firstName: string) =>
