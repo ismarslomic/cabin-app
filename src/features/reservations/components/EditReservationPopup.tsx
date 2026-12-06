@@ -8,6 +8,7 @@ import {
   deleteReservation,
   updateReservation,
 } from '@/features/reservations/api/reservations-api.ts'
+import { notifyReservationsChanged } from '@/features/reservations/api/reservations-changed.ts'
 import type { Guest, Reservation } from '@/features/reservations/api/types.ts'
 import { useReservationFlowData } from '@/features/reservations/api/useReservationFlowData.ts'
 import FlowSkeleton from '@/features/reservations/components/FlowSkeleton.tsx'
@@ -46,7 +47,7 @@ const GONE_TEXT = 'Reservasjonen finnes ikke lenger.'
 
 interface EditFlowProps {
   reservationId: string
-  onChanged: (change: ReservationChange) => void
+  onChanged?: (change: ReservationChange) => void
   /** Loads everything again, with a fresh draft and `version`. */
   onReload: () => void
   onClose: () => void
@@ -73,12 +74,14 @@ function showConflictAlert(onReload: () => void) {
 
 // The reservation is gone: tell the caller after the alert, and close if the popup is still open.
 function showGoneAlert(
-  onChanged: (change: ReservationChange) => void,
+  onChanged: ((change: ReservationChange) => void) | undefined,
   alive: { current: boolean },
   onClose: () => void,
 ) {
   f7.dialog.alert(GONE_TEXT, () => {
-    onChanged('gone')
+    // The lists that still show it are out of date too.
+    notifyReservationsChanged()
+    onChanged?.('gone')
     if (alive.current) onClose()
   })
 }
@@ -111,7 +114,7 @@ function LoadedForm({
       }
       return { status: 'failed', failure }
     }
-    onChanged('saved')
+    onChanged?.('saved')
     return { status: 'saved' }
   }
 
@@ -125,7 +128,8 @@ function LoadedForm({
       const described = describeDeleteFailure(failure)
       // Already gone is what the user wanted.
       if (described.kind === 'gone') {
-        onChanged('deleted')
+        notifyReservationsChanged()
+        onChanged?.('deleted')
         return { status: 'saved' }
       }
       if (described.kind === 'conflict') {
@@ -134,7 +138,7 @@ function LoadedForm({
       }
       return { status: 'rejected', text: described.text }
     }
-    onChanged('deleted')
+    onChanged?.('deleted')
     return { status: 'saved' }
   }
 
@@ -222,7 +226,7 @@ interface EditReservationPopupProps {
   /** The reservation to edit; it is loaded by id when the popup opens. */
   reservationId: string
   /** The reservation was saved, deleted or found gone; the popup is closed right after. */
-  onChanged: (change: ReservationChange) => void
+  onChanged?: (change: ReservationChange) => void
   onClose: () => void
 }
 

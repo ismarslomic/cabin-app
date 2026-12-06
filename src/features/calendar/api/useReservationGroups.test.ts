@@ -2,7 +2,15 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useReservationGroups } from '@/features/calendar/api/useReservationGroups.ts'
+import { notifyReservationsChanged } from '@/features/reservations/index.ts'
+import { handleLoadFailure } from '@/shared/ui/failure-feedback.ts'
 import { reservationList } from '@/test/reservation-list.ts'
+
+// The real handler needs a Framework7 app (dialogs, toasts); the tests only care whether it runs.
+vi.mock('@/shared/ui/failure-feedback.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/ui/failure-feedback.ts')>()),
+  handleLoadFailure: vi.fn(() => 'error' as const),
+}))
 
 const fetchMock = vi.fn()
 
@@ -16,6 +24,7 @@ const january = { from: '2027-01-01', to: '2027-02-01' }
 describe('useReservationGroups', () => {
   afterEach(() => {
     fetchMock.mockReset()
+    vi.mocked(handleLoadFailure).mockClear()
   })
 
   it('asks for the window and returns the groups', async () => {
@@ -295,5 +304,100 @@ describe('useReservationGroups', () => {
     rerender({ enabled: false })
 
     expect(result.current.reload).toBe(first)
+  })
+
+  describe('when reservations change elsewhere in the app', () => {
+    it('fetches again without showing loading', async () => {
+      let calls = 0
+      fetchMock.mockImplementation(() => Promise.resolve(answer(`r${++calls}`)))
+      vi.stubGlobal('fetch', fetchMock)
+      const { result } = renderHook(() => useReservationGroups(december))
+      await waitFor(() => {
+        expect(result.current.state.status).toBe('ready')
+      })
+      const before = calls
+      const statuses: string[] = []
+
+      act(() => {
+        notifyReservationsChanged()
+        statuses.push(result.current.state.status)
+      })
+
+      await waitFor(() => {
+        expect(result.current.state).toMatchObject({
+          groups: { nextReservations: [{ id: `r${calls}` }] },
+        })
+      })
+      expect(calls).toBe(before + 1)
+      expect(statuses).toEqual(['ready'])
+    })
+
+    it('fetches nothing while disabled, but fresh data when it is turned on', async () => {
+      let calls = 0
+      fetchMock.mockImplementation(() => Promise.resolve(answer(`r${++calls}`)))
+      vi.stubGlobal('fetch', fetchMock)
+      const { result, rerender } = renderHook(
+        ({ enabled }) => useReservationGroups(december, enabled),
+        { initialProps: { enabled: false } },
+      )
+
+      await act(async () => {
+        notifyReservationsChanged()
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+      expect(fetchMock).not.toHaveBeenCalled()
+
+      rerender({ enabled: true })
+      await waitFor(() => {
+        expect(result.current.state.status).toBe('ready')
+      })
+      expect(calls).toBe(1)
+    })
+  })
+
+  describe('the failure handling', () => {
+    it('runs once for the failure of the current request', async () => {
+      fetchMock.mockResolvedValue(Response.json({ code: 'X' }, { status: 403 }))
+      vi.stubGlobal('fetch', fetchMock)
+      const { result } = renderHook(() => useReservationGroups(december))
+
+      await waitFor(() => {
+        expect(result.current.state).toEqual({ status: 'error' })
+      })
+
+      expect(handleLoadFailure).toHaveBeenCalledOnce()
+    })
+
+    it('does not run for a stale request that failed', async () => {
+      const resolvers: ((response: Response) => void)[] = []
+      fetchMock.mockImplementation(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolvers.push(resolve)
+          }),
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      const { result } = renderHook(() => useReservationGroups(december))
+      await waitFor(() => {
+        expect(resolvers).toHaveLength(1)
+      })
+      let reloaded = Promise.resolve()
+      act(() => {
+        reloaded = result.current.reload()
+      })
+      await waitFor(() => {
+        expect(resolvers).toHaveLength(2)
+      })
+
+      await act(async () => {
+        resolvers[1]?.(answer('new'))
+        await reloaded
+        resolvers[0]?.(Response.json({ code: 'X' }, { status: 403 }))
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+
+      expect(handleLoadFailure).not.toHaveBeenCalled()
+      expect(result.current.state).toMatchObject({ groups: { nextReservations: [{ id: 'new' }] } })
+    })
   })
 })

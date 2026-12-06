@@ -4,6 +4,7 @@ import type {
   ReservationList,
   ReservationUpdate,
 } from '@/features/reservations/api/types.ts'
+import { notifyReservationsChanged } from '@/features/reservations/api/reservations-changed.ts'
 import { ensureOk } from '@/shared/lib/api-error.ts'
 import { appFetch } from '@/shared/lib/http.ts'
 
@@ -48,6 +49,7 @@ export async function createReservation(request: ReservationCreate): Promise<voi
     body: JSON.stringify(request),
   })
   await ensureOk(response)
+  notifyReservationsChanged()
 }
 
 /** One reservation by id, with its current `version`. Ids can start with `_`, so they are encoded. */
@@ -71,6 +73,7 @@ export async function updateReservation(id: string, request: ReservationUpdate):
     body: JSON.stringify(request),
   })
   await ensureOk(response)
+  notifyReservationsChanged()
 }
 
 /** Deletes a reservation. `version` is the version that was read: an outdated one gives 412. */
@@ -83,4 +86,5 @@ export async function deleteReservation(id: string, version: number): Promise<vo
     },
   )
   await ensureOk(response)
+  notifyReservationsChanged()
 }

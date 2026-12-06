@@ -1,3 +1,4 @@
+import { renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createReservation,
@@ -7,6 +8,7 @@ import {
   getReservation,
   updateReservation,
 } from '@/features/reservations/api/reservations-api.ts'
+import { useOnReservationsChanged } from '@/features/reservations/api/reservations-changed.ts'
 import { ApiRequestError } from '@/shared/lib/api-error.ts'
 import { SessionExpiredError } from '@/shared/lib/http.ts'
 import { reservationList } from '@/test/reservation-list.ts'
@@ -160,5 +162,56 @@ describe('reservations api', () => {
     ]) {
       await expect(call()).rejects.toMatchObject({ name: 'ApiRequestError', status, code: 'X' })
     }
+  })
+
+  describe('telling the rest of the app that reservations changed', () => {
+    const watch = () => {
+      const onChanged = vi.fn()
+      renderHook(() => {
+        useOnReservationsChanged(onChanged)
+      })
+      return onChanged
+    }
+
+    it('does it once a create, a save or a delete has succeeded', async () => {
+      const onChanged = watch()
+      vi.stubGlobal('fetch', fetchMock)
+
+      fetchMock.mockResolvedValueOnce(Response.json({ id: 'new' }, { status: 201 }))
+      await createReservation(request)
+      expect(onChanged).toHaveBeenCalledTimes(1)
+
+      fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
+      await updateReservation('r1', { ...request, version: 1 })
+      expect(onChanged).toHaveBeenCalledTimes(2)
+
+      fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
+      await deleteReservation('r1', 1)
+      expect(onChanged).toHaveBeenCalledTimes(3)
+    })
+
+    it('does not do it when the change failed', async () => {
+      const onChanged = watch()
+      fetchMock.mockResolvedValue(Response.json({ code: 'X', message: 'x' }, { status: 412 }))
+      vi.stubGlobal('fetch', fetchMock)
+
+      await expect(createReservation(request)).rejects.toBeInstanceOf(ApiRequestError)
+      await expect(updateReservation('r1', { ...request, version: 1 })).rejects.toBeInstanceOf(
+        ApiRequestError,
+      )
+      await expect(deleteReservation('r1', 1)).rejects.toBeInstanceOf(ApiRequestError)
+
+      expect(onChanged).not.toHaveBeenCalled()
+    })
+
+    it('does not do it for a read', async () => {
+      const onChanged = watch()
+      fetchMock.mockResolvedValue(Response.json(reservationList()))
+      vi.stubGlobal('fetch', fetchMock)
+
+      await fetchReservationGroups()
+
+      expect(onChanged).not.toHaveBeenCalled()
+    })
   })
 })

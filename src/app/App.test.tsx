@@ -1,8 +1,9 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '@/app/App.tsx'
+import { notifyReservationsChanged } from '@/features/reservations/index.ts'
 import { reservationList } from '@/test/reservation-list.ts'
 
 // The tab links in the bottom toolbar (other links, e.g. segmented buttons, can share their names).
@@ -103,5 +104,74 @@ describe('App', () => {
     const link = await tabLink('Statistikk')
 
     expect(link).toHaveClass('tab-link-active')
+  })
+
+  it('shows a reservation change made on another tab in the list of the Kalender tab', async () => {
+    const reservation = (id: string, startDate: string, endDate: string) => ({
+      id,
+      startDate,
+      endDate,
+      startTime: `${startDate}T15:00:00Z`,
+      endTime: `${endDate}T12:00:00Z`,
+      remainingNights: 0,
+      daysUntil: 3,
+      reservationOrder: 1,
+      reservationOrderInYear: 1,
+      guests: [],
+    })
+    let everyReservation = reservationList({
+      previous: [reservation('p', '2026-01-01', '2026-01-03')],
+    })
+    const live = {
+      isOccupied: false,
+      allTimeVisits: 0,
+      allTimeNights: 0,
+      allTimeUniqueGuests: 0,
+      guestFunFacts: [],
+      cabinFunFacts: [],
+      nextVisitFunFacts: [],
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = typeof input === 'string' ? input : ''
+        if (url === '/api/reservations') return Promise.resolve(Response.json(everyReservation))
+        if (url.startsWith('/api/reservations?'))
+          return Promise.resolve(Response.json(reservationList()))
+        if (url === '/api/stats') return Promise.resolve(Response.json(live))
+        if (url === '/api/stats/current-year')
+          return Promise.resolve(
+            Response.json({ year: 2026, visits: 0, totalNights: 0, totalDistanceKm: 0 }),
+          )
+        if (url === '/api/me')
+          return Promise.resolve(Response.json({ id: 'g1', role: 'FAMILY_USER' }))
+        return Promise.reject(new TypeError('Failed to fetch'))
+      }),
+    )
+    const user = userEvent.setup()
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    )
+    // Home first, then Kalender > Liste, then back to Home: every page stays mounted from here on.
+    await screen.findByText('Slomic smarthytte')
+    await user.click(await tabLink('Kalender'))
+    await user.click(await screen.findByRole('link', { name: 'Liste' }))
+    expect(await screen.findByText('Tidligere besøk')).toBeInTheDocument()
+    await user.click(await tabLink('Hjem'))
+
+    // A reservation is created from Home (the API call tells the app, as the real one does).
+    everyReservation = reservationList({
+      previous: [reservation('p', '2026-01-01', '2026-01-03')],
+      next: [reservation('n', '2026-12-20', '2026-12-22')],
+    })
+    act(() => {
+      notifyReservationsChanged()
+    })
+    await user.click(await tabLink('Kalender'))
+
+    expect(await screen.findByText('Neste besøk')).toBeInTheDocument()
+    expect(screen.getByText('Neste (1)')).toBeInTheDocument()
   })
 })

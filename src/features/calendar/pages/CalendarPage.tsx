@@ -117,19 +117,11 @@ export default function CalendarPage() {
       )}
       <NewReservationPopup
         opened={reserving}
-        onCreated={() => {
-          void reload()
-        }}
         onClose={() => {
           setReserving(false)
         }}
       />
-      <EditReservationPopup
-        {...editorProps}
-        onChanged={() => {
-          void reload()
-        }}
-      />
+      <EditReservationPopup {...editorProps} />
     </AppPage>
   )
 }

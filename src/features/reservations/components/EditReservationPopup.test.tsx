@@ -1,8 +1,9 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { f7 } from 'framework7-react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetGuestsCache } from '@/features/reservations/api/guests-api.ts'
+import { useOnReservationsChanged } from '@/features/reservations/api/reservations-changed.ts'
 import EditReservationPopup from '@/features/reservations/components/EditReservationPopup.tsx'
 import { reloadForLogin } from '@/shared/lib/http.ts'
 import { NETWORK_TEXT, NO_ACCESS_TEXT, resetFailureFeedback } from '@/shared/ui/failure-feedback.ts'
@@ -83,10 +84,15 @@ function stub({
 function renderPopup() {
   const onChanged = vi.fn()
   const onClose = vi.fn()
+  // What the rest of the app hears: the pages that show reservations refetch on it.
+  const notified = vi.fn()
+  renderHook(() => {
+    useOnReservationsChanged(notified)
+  })
   const { unmount } = renderWithF7(
     <EditReservationPopup opened reservationId="_r1" onChanged={onChanged} onClose={onClose} />,
   )
-  return { onChanged, onClose, unmount }
+  return { onChanged, onClose, notified, unmount }
 }
 
 const putBodies = () =>
@@ -201,13 +207,14 @@ describe('EditReservationPopup', () => {
     it('says so, tells the caller and closes when the reservation is gone', async () => {
       stub({ reservation: () => apiError(404, 'NOT_FOUND') })
       const user = userEvent.setup()
-      const { onChanged, onClose } = renderPopup()
+      const { onChanged, onClose, notified } = renderPopup()
 
       expect(await screen.findByText('Reservasjonen finnes ikke lenger.')).toBeInTheDocument()
       await user.click(screen.getByText('OK'))
 
       expect(onChanged).toHaveBeenCalledExactlyOnceWith('gone')
       expect(onClose).toHaveBeenCalledOnce()
+      expect(notified).toHaveBeenCalledTimes(1)
     })
   })
 
@@ -227,7 +234,7 @@ describe('EditReservationPopup', () => {
     it('sends the loaded instants and the version for a guest-only change', async () => {
       stub()
       const user = userEvent.setup()
-      const { onChanged, onClose } = renderPopup()
+      const { onChanged, onClose, notified } = renderPopup()
       await loaded()
 
       await removeGuest(user, 'Ola Test')
@@ -245,6 +252,7 @@ describe('EditReservationPopup', () => {
           guests: [{ guestId: 'kari', fromDate: null, toDate: null }],
         },
       ])
+      expect(notified).toHaveBeenCalledTimes(1)
     })
 
     it('rebuilds the instants when a time changed', async () => {
@@ -434,10 +442,23 @@ describe('EditReservationPopup', () => {
       expect(putBodies()[1]).toMatchObject({ version: 4 })
     })
 
+    it('does not tell the app about a version conflict, nothing changed', async () => {
+      stub({ put: () => apiError(412, 'VERSION_MISMATCH') })
+      const user = userEvent.setup()
+      const { notified } = renderPopup()
+      await loaded()
+      await removeGuest(user, 'Ola Test')
+      await user.click(save())
+
+      expect(await screen.findByText('Reservasjonen er endret av noen andre.')).toBeInTheDocument()
+
+      expect(notified).not.toHaveBeenCalled()
+    })
+
     it('says so and closes when the reservation was deleted by someone else while saving', async () => {
       stub({ put: () => apiError(404, 'NOT_FOUND') })
       const user = userEvent.setup()
-      const { onChanged, onClose } = renderPopup()
+      const { onChanged, onClose, notified } = renderPopup()
       await loaded()
       await removeGuest(user, 'Ola Test')
       await user.click(save())
@@ -448,6 +469,7 @@ describe('EditReservationPopup', () => {
 
       expect(onChanged).toHaveBeenCalledExactlyOnceWith('gone')
       expect(onClose).toHaveBeenCalledOnce()
+      expect(notified).toHaveBeenCalledTimes(1)
     })
   })
 
@@ -523,7 +545,7 @@ describe('EditReservationPopup', () => {
         },
       })
       const user = userEvent.setup()
-      const { onChanged, onClose } = renderPopup()
+      const { onChanged, onClose, notified } = renderPopup()
       await loaded()
       await removeGuest(user, 'Ola Test')
       await user.click(save())
@@ -534,6 +556,7 @@ describe('EditReservationPopup', () => {
 
       expect(onChanged).toHaveBeenCalledExactlyOnceWith('gone')
       expect(onClose).toHaveBeenCalledOnce()
+      expect(notified).toHaveBeenCalledTimes(1)
     })
   })
 
@@ -543,7 +566,7 @@ describe('EditReservationPopup', () => {
     it('asks first, then deletes with the version, tells the caller and closes', async () => {
       stub()
       const user = userEvent.setup()
-      const { onChanged, onClose } = renderPopup()
+      const { onChanged, onClose, notified } = renderPopup()
       await loaded()
 
       await user.click(deleteButton())
@@ -563,6 +586,7 @@ describe('EditReservationPopup', () => {
         '/api/reservations/_r1?version=3',
         expect.objectContaining({ method: 'DELETE' }),
       )
+      expect(notified).toHaveBeenCalledTimes(1)
     })
 
     it('asks only about the delete, not about unsaved edits', async () => {
@@ -598,7 +622,7 @@ describe('EditReservationPopup', () => {
     it('counts a missing reservation as deleted', async () => {
       stub({ del: () => apiError(404, 'NOT_FOUND') })
       const user = userEvent.setup()
-      const { onChanged, onClose } = renderPopup()
+      const { onChanged, onClose, notified } = renderPopup()
       await loaded()
 
       await user.click(deleteButton())
@@ -609,6 +633,7 @@ describe('EditReservationPopup', () => {
       })
       expect(onClose).toHaveBeenCalledOnce()
       expect(screen.queryByText('Reservasjonen finnes ikke lenger.')).not.toBeInTheDocument()
+      expect(notified).toHaveBeenCalledTimes(1)
     })
 
     it('offers to load again after a version conflict', async () => {

@@ -1,20 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { fetchReservationGroups, type ReservationList } from '@/features/reservations/index.ts'
+import {
+  fetchReservationGroups,
+  useOnReservationsChanged,
+  type ReservationList,
+} from '@/features/reservations/index.ts'
 import { handleLoadFailure } from '@/shared/ui/failure-feedback.ts'
 
 export type ReservationGroupsState =
   | { status: 'loading' }
   | { status: 'ready'; groups: ReservationList }
   | { status: 'error' }
-
-async function load(from?: string, to?: string): Promise<ReservationGroupsState> {
-  try {
-    return { status: 'ready', groups: await fetchReservationGroups(from, to) }
-  } catch (error: unknown) {
-    // A session or access problem is also handled for the whole app.
-    return { status: handleLoadFailure(error) }
-  }
-}
 
 /**
  * Loads reservations in three groups: the ones in `range` (`from` inclusive, `to` exclusive,
@@ -26,6 +21,9 @@ async function load(from?: string, to?: string): Promise<ReservationGroupsState>
  * While `enabled` is false nothing is fetched and the state is `loading`; turning it off drops the
  * data and ignores an answer still on its way, so the next time it is on the data is fetched again.
  * Pass `false` for a view that is not shown.
+ *
+ * It also refetches (as `reload` does) when reservations change anywhere in the app, so a change
+ * made from another tab shows up; while disabled that does nothing, the next time it is on it fetches.
  */
 export function useReservationGroups(
   range?: { from: string; to: string },
@@ -44,7 +42,16 @@ export function useReservationGroups(
   const run = useCallback(
     async (rangeFrom: string | undefined, rangeTo: string | undefined, rangeKey: string) => {
       const request = ++latest.current
-      const state = await load(rangeFrom, rangeTo)
+      let state: ReservationGroupsState
+      try {
+        state = { status: 'ready', groups: await fetchReservationGroups(rangeFrom, rangeTo) }
+      } catch (error: unknown) {
+        // A stale answer is dropped whole: it must not run the failure handling either (a login
+        // reload, a toast or an alert) for a request nobody waits for.
+        if (request !== latest.current) return
+        // A session or access problem is also handled for the whole app.
+        state = { status: handleLoadFailure(error) }
+      }
       if (request === latest.current) setLoaded({ key: rangeKey, state })
     },
     [],
@@ -66,6 +73,10 @@ export function useReservationGroups(
   const ignorePending = useCallback(() => {
     latest.current++
   }, [])
+
+  useOnReservationsChanged(() => {
+    void reload()
+  })
 
   useEffect(() => {
     if (!enabled) return

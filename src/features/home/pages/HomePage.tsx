@@ -108,21 +108,11 @@ export default function HomePage() {
       )}
       <NewReservationPopup
         opened={reserving}
-        onCreated={() => {
-          // The new reservation can be the next visit: fetch the stats again.
-          void reload()
-        }}
         onClose={() => {
           setReserving(false)
         }}
       />
-      <EditReservationPopup
-        {...editorProps}
-        onChanged={() => {
-          // Saved, deleted or gone: the current and next visit may be different now.
-          void reload()
-        }}
-      />
+      <EditReservationPopup {...editorProps} />
     </AppPage>
   )
 }

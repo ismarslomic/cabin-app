@@ -29,7 +29,7 @@ const texts: ReservationFormTexts = {
 }
 
 interface FlowProps {
-  onCreated: () => void
+  onCreated?: () => void
   onClose: () => void
 }
 
@@ -54,7 +54,7 @@ function ReservationFlow({ onCreated, onClose }: FlowProps) {
       return { status: 'failed', failure: classifyFailure(error) }
     }
     // The reservation exists. Home needs to know, whether or not the popup is still ours.
-    onCreated()
+    onCreated?.()
     return { status: 'saved' }
   }
 
@@ -102,7 +102,7 @@ function ReservationFlow({ onCreated, onClose }: FlowProps) {
 interface NewReservationPopupProps {
   opened: boolean
   /** A reservation was created; the popup is closed right after. */
-  onCreated: () => void
+  onCreated?: () => void
   onClose: () => void
 }
 
