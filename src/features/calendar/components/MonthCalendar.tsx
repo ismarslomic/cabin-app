@@ -67,6 +67,11 @@ export default function MonthCalendar({ stays, onMonthChange, onDayTap, ref }: M
         },
       },
     })
+    // A tap makes Framework7 select the day, and `updateValue` first strips the pill classes from the
+    // day selected before (they are the same `calendar-day-selected-*` classes), so tapping several
+    // days of a stay erased its pill. This calendar only reports taps and never holds a selection. `updateValue` is a
+    // Framework7 internal its types leave out (Framework7 9.4): check it again when Framework7 is upgraded.
+    ;(created as unknown as { updateValue: () => void }).updateValue = () => {}
     calendar.current = created
     shownMonth.current = toIsoDate(new Date(created.currentYear, created.currentMonth, 1))
     // Framework7 opens on the device's date; the app's today is the Oslo date, which can be in
