@@ -25,7 +25,7 @@
     "date-fns": "^4.4.0",
     "framework7": "^9.4.0",
     "framework7-react": "^9.4.0",
-    "lucide-react": "^1.84.0",
+    "lucide-react": "^1.87.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
