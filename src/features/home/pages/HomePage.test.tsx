@@ -290,17 +290,17 @@ describe('HomePage', () => {
 
     expect(await screen.findByText('Dette året')).toBeInTheDocument()
     const visits = screen
-      .getByText('Besøk', { selector: '.year-stat-label' })
+      .getByText('Besøk', { selector: '.stat-card-label' })
       .closest('.card') as HTMLElement
     expect(within(visits).getByText('8')).toBeInTheDocument()
     const nights = screen
-      .getByText('Netter', { selector: '.year-stat-label' })
+      .getByText('Netter', { selector: '.stat-card-label' })
       .closest('.card') as HTMLElement
     expect(within(nights).getByText('32')).toBeInTheDocument()
     const km = screen
-      .getByText('Kjørte km', { selector: '.year-stat-label' })
+      .getByText('Kjørte km', { selector: '.stat-card-label' })
       .closest('.card') as HTMLElement
-    expect(km.querySelector('.year-stat-value')?.textContent).toBe('1\u202f240')
+    expect(km.querySelector('.stat-card-value')?.textContent).toBe('1\u00a0240')
   })
 
   it('shows 0 when there is no driving distance', async () => {
@@ -308,7 +308,7 @@ describe('HomePage', () => {
     renderApp()
     await loaded()
 
-    const km = (await screen.findByText('Kjørte km', { selector: '.year-stat-label' })).closest(
+    const km = (await screen.findByText('Kjørte km', { selector: '.stat-card-label' })).closest(
       '.card',
     ) as HTMLElement
     expect(within(km).getByText('0')).toBeInTheDocument()
@@ -378,7 +378,7 @@ describe('HomePage', () => {
     await loaded()
     const visits = () =>
       within(
-        screen.getByText('Besøk', { selector: '.year-stat-label' }).closest('.card') as HTMLElement,
+        screen.getByText('Besøk', { selector: '.stat-card-label' }).closest('.card') as HTMLElement,
       )
     expect(visits().getByText('8')).toBeInTheDocument()
 
