@@ -1,0 +1,48 @@
+.trip-group {
+  padding: 0;
+}
+
+.trip-group-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  cursor: pointer;
+}
+
+.trip-group-heading {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.trip-group-route {
+  color: var(--cabin-muted);
+  font-size: 14px;
+}
+
+.trip-group-end {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.trip-group-chevron {
+  color: var(--cabin-muted);
+  transition: transform 0.2s;
+}
+
+.accordion-item-opened .trip-group-chevron {
+  transform: rotate(180deg);
+}
+
+/* The duration wraps as a unit: "(4 t 50 min)" is never split over two lines. */
+.trip-group-duration {
+  white-space: nowrap;
+}
+
+/* Let a leg's date and time wrap instead of being cut off next to the distance (a leg across
+   midnight has two dates). */
+.trip-group-legs {
+  --f7-list-item-title-white-space: normal;
+}

@@ -1,6 +1,6 @@
 import { TZDate } from '@date-fns/tz'
 import { format, isValid, parse } from 'date-fns'
-import { ISO_DATE_FORMAT, OSLO_TIME_ZONE } from '@/shared/lib/dates.ts'
+import { formatDate, ISO_DATE_FORMAT, OSLO_TIME_ZONE } from '@/shared/lib/dates.ts'
 
 /** Times of day (`HH:mm`) as Oslo wall-clock time, and their UTC instants for the API. */
 
@@ -65,4 +65,22 @@ export function isTimeBefore(time: string, other: string): boolean {
 export function instantToOslo(instant: string): { date: string; time: string } {
   const oslo = new TZDate(new Date(instant), OSLO_TIME_ZONE)
   return { date: format(oslo, ISO_DATE_FORMAT), time: format(oslo, TIME_FORMAT) }
+}
+
+/**
+ * A period between two UTC instants, in Oslo time, with the date written once when it starts and
+ * ends on the same day (the date as `formatDate` writes it): "fre 4. des. 09:20–09:53". Across
+ * midnight each end has its own date: "fre 4. des. 23:50 – lør 5. des. 00:10".
+ *
+ * @example
+ * formatInstantRange('2026-12-04T08:20:00Z', '2026-12-04T08:53:00Z', '2026-12-11')
+ * // 'fre 4. des. 09:20–09:53'
+ * formatInstantRange('2026-12-04T22:50:00Z', '2026-12-04T23:10:00Z', '2026-12-11')
+ * // 'fre 4. des. 23:50 – lør 5. des. 00:10'
+ */
+export function formatInstantRange(start: string, end: string, today: string): string {
+  const from = instantToOslo(start)
+  const to = instantToOslo(end)
+  if (from.date === to.date) return `${formatDate(from.date, today)} ${from.time}–${to.time}`
+  return `${formatDate(from.date, today)} ${from.time} – ${formatDate(to.date, today)} ${to.time}`
 }

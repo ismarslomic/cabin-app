@@ -1,0 +1,5 @@
+/* The page has no navbar, which would have kept the content below the status bar (notch) of an
+   installed app: add that space here. */
+.page[data-name='driving'] {
+  --f7-page-content-extra-padding-top: var(--f7-safe-area-top, 0px);
+}

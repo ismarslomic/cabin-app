@@ -53,6 +53,15 @@ describe('ModalNavbar', () => {
     expect(document.body.querySelector('.lucide-x')).toBeNull()
   })
 
+  it('has no right side for a pushed page without a check (it would be an empty glass bubble)', async () => {
+    renderNavbar({ leading: 'back' })
+
+    await vi.waitFor(() => {
+      expect(document.body.querySelector('.navbar .link.back')).toBeInTheDocument()
+    })
+    expect(document.body.querySelector('.navbar .right')).toBeNull()
+  })
+
   it('calls onClose from the X, which does not close a popup by itself then', async () => {
     const onClose = vi.fn()
     renderNavbar({ onClose })

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { instantToOslo, isTimeBefore, isTimeOfDay, osloToInstant } from '@/shared/lib/times.ts'
+import {
+  formatInstantRange,
+  instantToOslo,
+  isTimeBefore,
+  isTimeOfDay,
+  osloToInstant,
+} from '@/shared/lib/times.ts'
 
 describe('osloToInstant', () => {
   it('converts Oslo times to UTC in winter and summer', () => {
@@ -59,5 +65,34 @@ describe('instantToOslo', () => {
   it('drops the seconds, so the instant does not round-trip', () => {
     const { date, time } = instantToOslo('2026-01-10T15:00:42Z')
     expect(osloToInstant(date, time)).toBe('2026-01-10T15:00:00Z')
+  })
+})
+
+describe('formatInstantRange', () => {
+  const today = '2026-12-11'
+
+  it('writes the date once for a period within one Oslo day', () => {
+    expect(formatInstantRange('2026-12-04T08:20:00Z', '2026-12-04T08:53:00Z', today)).toBe(
+      'fre 4. des. 09:20–09:53',
+    )
+  })
+
+  it('writes both dates when the period crosses midnight in Oslo', () => {
+    expect(formatInstantRange('2026-12-04T22:50:00Z', '2026-12-04T23:10:00Z', today)).toBe(
+      'fre 4. des. 23:50 – lør 5. des. 00:10',
+    )
+  })
+
+  it('uses the Oslo date, not the UTC date', () => {
+    // 23:30 UTC is 00:30 the next day in Oslo (winter).
+    expect(formatInstantRange('2026-12-04T23:30:00Z', '2026-12-05T00:10:00Z', today)).toBe(
+      'lør 5. des. 00:30–01:10',
+    )
+  })
+
+  it('adds the year for another year than today', () => {
+    expect(formatInstantRange('2025-12-04T08:20:00Z', '2025-12-04T08:53:00Z', today)).toBe(
+      'tor 4. des. 2025 09:20–09:53',
+    )
   })
 })

@@ -4,7 +4,9 @@ const wholeKm = new Intl.NumberFormat('nb-NO', {
   useGrouping: 'always',
   maximumFractionDigits: 0,
 })
-const oneDecimal = new Intl.NumberFormat('nb-NO', {
+const kmWithUnit = new Intl.NumberFormat('nb-NO', {
+  style: 'unit',
+  unit: 'kilometer',
   useGrouping: 'always',
   minimumFractionDigits: 1,
   maximumFractionDigits: 1,
@@ -28,16 +30,14 @@ export function formatKm(km: number | null | undefined): string {
 }
 
 /**
- * One decimal with a decimal comma, thousands grouped like `formatKm`: `427.83` → "427,8".
- * `null` and negative values → "0,0". Without unit.
+ * Distance with one decimal and the unit: `427.83` → "427,8 km". `null` and negative values → "0,0 km".
  *
  * @example
- * formatKmDecimal(427.83) // '427,8'
- * formatKmDecimal(1240.46) // '1 240,5'
- * formatKmDecimal(null) // '0,0'
+ * formatKmDecimalUnit(427.83) // '427,8 km'
+ * formatKmDecimalUnit(1240.46) // '1 240,5 km'
  */
-export function formatKmDecimal(km: number | null | undefined): string {
-  return oneDecimal.format(Math.max(0, km ?? 0))
+export function formatKmDecimalUnit(km: number | null | undefined): string {
+  return kmWithUnit.format(Math.max(0, km ?? 0))
 }
 
 /**

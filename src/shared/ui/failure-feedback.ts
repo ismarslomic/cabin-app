@@ -37,9 +37,29 @@ function showNoAccessAlert(onDismissed?: () => void) {
   f7.dialog.alert(NO_ACCESS_TEXT, dismissed).on('closed', dismissed)
 }
 
-/** For tests: forget an alert that is still open. */
+// One network toast at a time, however many requests fail at once (two screens that reload on the
+// same change, for example).
+let networkToastOpen = false
+
+function showNetworkToast() {
+  if (networkToastOpen) return
+  networkToastOpen = true
+  const toast = f7.toast.create({
+    text: NETWORK_TEXT,
+    position: 'top',
+    closeTimeout: 5000,
+    closeButton: true,
+  })
+  toast.on('closed', () => {
+    networkToastOpen = false
+  })
+  toast.open()
+}
+
+/** For tests: forget an alert or a toast that is still open. */
 export function resetFailureFeedback(): void {
   pendingAlert = undefined
+  networkToastOpen = false
 }
 
 /**
@@ -65,9 +85,7 @@ export function handleCommonFailure(
       return true
     case 'network':
       if (!networkToast) return false
-      f7.toast
-        .create({ text: NETWORK_TEXT, position: 'top', closeTimeout: 5000, closeButton: true })
-        .open()
+      showNetworkToast()
       return true
     case 'api':
       return false

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatKm, formatKmDecimal, formatSpeedKmh } from '@/shared/lib/distance.ts'
+import { formatKm, formatKmDecimalUnit, formatSpeedKmh } from '@/shared/lib/distance.ts'
 
 describe('formatKm', () => {
   it('rounds and groups thousands with a no-break space', () => {
@@ -12,20 +12,21 @@ describe('formatKm', () => {
   })
 })
 
-describe('formatKmDecimal', () => {
-  it('writes one decimal with a comma', () => {
-    expect(formatKmDecimal(427.83)).toBe('427,8')
-    expect(formatKmDecimal(12)).toBe('12,0')
+describe('formatKmDecimalUnit', () => {
+  it('writes one decimal and the unit', () => {
+    expect(formatKmDecimalUnit(427.83)).toBe('427,8 km')
+    expect(formatKmDecimalUnit(1240.46)).toBe('1\u00a0240,5 km')
   })
 
-  it('groups thousands with a no-break space', () => {
-    expect(formatKmDecimal(1240.46)).toBe('1\u00a0240,5')
+  it('shows 0,0 km when there is no distance', () => {
+    expect(formatKmDecimalUnit(null)).toBe('0,0 km')
+    expect(formatKmDecimalUnit(undefined)).toBe('0,0 km')
+    expect(formatKmDecimalUnit(-3)).toBe('0,0 km')
+    expect(formatKmDecimalUnit(-0.04)).toBe('0,0 km')
   })
 
-  it('shows 0,0 when there is no distance', () => {
-    expect(formatKmDecimal(null)).toBe('0,0')
-    expect(formatKmDecimal(undefined)).toBe('0,0')
-    expect(formatKmDecimal(-0.04)).toBe('0,0')
+  it('keeps a trailing zero', () => {
+    expect(formatKmDecimalUnit(12)).toBe('12,0 km')
   })
 })
 

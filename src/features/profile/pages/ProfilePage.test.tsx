@@ -9,6 +9,7 @@ import type { Profile } from '@/features/profile/api/types.ts'
 import { reloadForLogin } from '@/shared/lib/http.ts'
 import { resetFailureFeedback } from '@/shared/ui/failure-feedback.ts'
 import { reservationList } from '@/test/reservation-list.ts'
+import { vehicleTripsResponse } from '@/test/vehicle-trips.ts'
 
 vi.mock('@/shared/lib/http.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/http.ts')>()),
@@ -40,6 +41,9 @@ function stubApi(
       return Promise.resolve(options.update?.() ?? Response.json(profile))
     }
     if (url === '/api/me') return Promise.resolve(options.me?.() ?? Response.json(profile))
+    // The Kjøring tab is mounted for a family user and loads its trips.
+    const trips = vehicleTripsResponse(url)
+    if (trips) return Promise.resolve(trips)
     // The Kalender tab is mounted too and loads its month.
     if (url.startsWith('/api/reservations?'))
       return Promise.resolve(Response.json(reservationList()))
