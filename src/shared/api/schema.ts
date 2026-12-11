@@ -168,6 +168,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reservations/vehicle-trips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the vehicle trips of the reservations of a year
+         * @description Admin, family user and the service user; a guest user gets 403. Returns the reservations that start in the year and have linked trips, with totals per year, visit and group (to the cabin, at the cabin, from the cabin). Visits are sorted latest start first, legs earliest start first. Distances have one decimal; every total is rounded once from unrounded values, so a visit total can differ by one minute from the sum of its groups. Average speed of a group or visit is the mean of the speeds of its legs, not distance divided by driving time. A stop is the gap between two consecutive legs of a group. visitCount only counts visits with trips. Addresses and coordinates are personal data. Errors are JSON with a code and a message, except 403, which is plain text.
+         */
+        get: operations["listReservationVehicleTrips"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stats": {
         parameters: {
             query?: never;
@@ -820,6 +840,363 @@ export interface components {
             currentReservations: components["schemas"]["ReservationResponse"][];
             /** @description The reservations with status UPCOMING (not started), the first to start first. GET /api/stats only gives the first of them. */
             nextReservations: components["schemas"]["ReservationResponse"][];
+        };
+        /**
+         * VehicleTripYearSummary
+         * @description Totals for all visits of the year.
+         */
+        VehicleTripYearSummary: {
+            /**
+             * @description Number of visits (reservations) with trips. Can be lower than the number of stays in GET /api/stats, which also counts reservations without trips.
+             * @example 5
+             */
+            visitCount: number;
+            /**
+             * @description Number of trips (legs) in all visits, including the trips at the cabin.
+             * @example 43
+             */
+            tripCount: number;
+            /**
+             * @description Total distance of all trips in kilometres, one decimal.
+             * @example 2162
+             */
+            distanceKm: number;
+            /**
+             * @description Total driving time of all trips in whole minutes.
+             * @example 1830
+             */
+            drivingMinutes: number;
+        };
+        /**
+         * VisitCheckInResponse
+         * @description The check-in, or null if the reservation has no check-in.
+         */
+        VisitCheckInResponse: {
+            /**
+             * Format: date-time
+             * @description When the guests checked in (UTC).
+             * @example 2026-11-27T17:42:00Z
+             */
+            time: string;
+            /**
+             * @description What registered the check-in: CHECK_IN_SENSOR, VEHICLE_TRIP or CALENDAR_EVENT.
+             * @example VEHICLE_TRIP
+             * @enum {string}
+             */
+            sourceName: "CHECK_IN_SENSOR" | "VEHICLE_TRIP" | "CALENDAR_EVENT";
+        } | null;
+        /**
+         * VisitCheckOutResponse
+         * @description The check-out, or null if the reservation has no check-out.
+         */
+        VisitCheckOutResponse: {
+            /**
+             * Format: date-time
+             * @description When the guests checked out (UTC).
+             * @example 2026-11-29T12:10:00Z
+             */
+            time: string;
+            /**
+             * @description What registered the check-out: CHECK_IN_SENSOR, VEHICLE_TRIP or CALENDAR_EVENT.
+             * @example VEHICLE_TRIP
+             * @enum {string}
+             */
+            sourceName: "CHECK_IN_SENSOR" | "VEHICLE_TRIP" | "CALENDAR_EVENT";
+        } | null;
+        /**
+         * VisitTripTotals
+         * @description Totals for all trips of the visit.
+         */
+        VisitTripTotals: {
+            /**
+             * @description Number of trips (legs) of the visit, including the trips at the cabin.
+             * @example 6
+             */
+            tripCount: number;
+            /**
+             * @description Total distance in kilometres, one decimal.
+             * @example 406.6
+             */
+            distanceKm: number;
+            /**
+             * @description Total driving time in whole minutes.
+             * @example 424
+             */
+            drivingMinutes: number;
+            /**
+             * @description Mean of the average speeds of the trips in km/h, one decimal. Not distance divided by driving time.
+             * @example 57.5
+             */
+            averageSpeedKmh: number;
+        };
+        /** TripStop */
+        TripStop: {
+            /**
+             * @description End city of the leg before the stop, or null if it is unknown.
+             * @example Flå
+             */
+            city?: string | null;
+            /**
+             * @description Minutes from the end of the leg before to the start of the next leg, never below 0.
+             * @example 41
+             */
+            minutes: number;
+        };
+        /**
+         * TripStartPointResponse
+         * @description Coordinates of the start, or null when the trip has none (archive trips).
+         */
+        TripStartPointResponse: {
+            /**
+             * @description Latitude in degrees.
+             * @example 59.9
+             */
+            latitude: number;
+            /**
+             * @description Longitude in degrees.
+             * @example 10.7
+             */
+            longitude: number;
+        } | null;
+        /**
+         * TripEndPointResponse
+         * @description Coordinates of the end, or null when the trip has none (archive trips).
+         */
+        TripEndPointResponse: {
+            /**
+             * @description Latitude in degrees.
+             * @example 59.9
+             */
+            latitude: number;
+            /**
+             * @description Longitude in degrees.
+             * @example 10.7
+             */
+            longitude: number;
+        } | null;
+        /** VehicleTripLeg */
+        VehicleTripLeg: {
+            /**
+             * @description Unique identifier of the trip.
+             * @example b7d1e4a02c9f4a6e8d3f5a1b2c4d6e8f
+             */
+            id: string;
+            /**
+             * Format: date-time
+             * @description When the trip starts (UTC instant).
+             * @example 2026-11-27T16:05:00Z
+             */
+            startTime: string;
+            /**
+             * Format: date-time
+             * @description When the trip ends (UTC instant).
+             * @example 2026-11-27T18:28:00Z
+             */
+            endTime: string;
+            /**
+             * @description City where the trip starts, or null when the place is missing (dataQuality PLACE_MISSING).
+             * @example Oslo
+             */
+            startCity?: string | null;
+            /**
+             * @description Address where the trip starts, or null when the place is missing.
+             * @example Storgata 1
+             */
+            startAddress?: string | null;
+            startPoint?: components["schemas"]["TripStartPointResponse"];
+            /**
+             * @description City where the trip ends, or null when the place is missing (dataQuality PLACE_MISSING).
+             * @example Flå
+             */
+            endCity?: string | null;
+            /**
+             * @description Address where the trip ends, or null when the place is missing.
+             * @example Hovedveien 2
+             */
+            endAddress?: string | null;
+            endPoint?: components["schemas"]["TripEndPointResponse"];
+            /**
+             * @description Distance in kilometres, one decimal.
+             * @example 118.9
+             */
+            distanceKm: number;
+            /**
+             * @description Driving time in whole minutes.
+             * @example 143
+             */
+            drivingMinutes: number;
+            /**
+             * @description Average speed of the trip in km/h as stored, one decimal.
+             * @example 49.9
+             */
+            averageSpeedKmh: number;
+            /**
+             * @description COMPLETE, or PLACE_MISSING when the place lookup failed so city or address is null.
+             * @example COMPLETE
+             * @enum {string}
+             */
+            dataQuality: "COMPLETE" | "PLACE_MISSING";
+        };
+        /**
+         * ToCabinTripGroup
+         * @description The trips to the cabin, or null if the visit has none.
+         */
+        ToCabinTripGroup: {
+            /**
+             * @description Number of trips (legs) in the group.
+             * @example 2
+             */
+            tripCount: number;
+            /**
+             * @description Total distance in kilometres, one decimal.
+             * @example 197.9
+             */
+            distanceKm: number;
+            /**
+             * @description Total driving time in whole minutes.
+             * @example 218
+             */
+            drivingMinutes: number;
+            /**
+             * @description Mean of the average speeds of the legs in km/h, one decimal. Not distance divided by driving time.
+             * @example 54.5
+             */
+            averageSpeedKmh: number;
+            /**
+             * @description City where the first leg starts, or null if it is unknown.
+             * @example Oslo
+             */
+            startCity?: string | null;
+            /**
+             * @description City where the last leg ends, or null if it is unknown.
+             * @example Ullsåk
+             */
+            endCity?: string | null;
+            /** @description One stop per gap between consecutive legs, no threshold. Empty with one leg. */
+            stops: components["schemas"]["TripStop"][];
+            /** @description The legs, earliest start first. */
+            trips: components["schemas"]["VehicleTripLeg"][];
+        } | null;
+        /**
+         * LocalTripGroup
+         * @description The local trips at the cabin, or null if the visit has none.
+         */
+        LocalTripGroup: {
+            /**
+             * @description Number of local trips at the cabin.
+             * @example 2
+             */
+            tripCount: number;
+            /**
+             * @description Total distance in kilometres, one decimal.
+             * @example 7.7
+             */
+            distanceKm: number;
+            /**
+             * @description Total driving time in whole minutes.
+             * @example 12
+             */
+            drivingMinutes: number;
+            /** @description The local trips, earliest start first. */
+            trips: components["schemas"]["VehicleTripLeg"][];
+        } | null;
+        /**
+         * FromCabinTripGroup
+         * @description The trips from the cabin, or null if the visit has none.
+         */
+        FromCabinTripGroup: {
+            /**
+             * @description Number of trips (legs) in the group.
+             * @example 2
+             */
+            tripCount: number;
+            /**
+             * @description Total distance in kilometres, one decimal.
+             * @example 197.9
+             */
+            distanceKm: number;
+            /**
+             * @description Total driving time in whole minutes.
+             * @example 218
+             */
+            drivingMinutes: number;
+            /**
+             * @description Mean of the average speeds of the legs in km/h, one decimal. Not distance divided by driving time.
+             * @example 54.5
+             */
+            averageSpeedKmh: number;
+            /**
+             * @description City where the first leg starts, or null if it is unknown.
+             * @example Oslo
+             */
+            startCity?: string | null;
+            /**
+             * @description City where the last leg ends, or null if it is unknown.
+             * @example Ullsåk
+             */
+            endCity?: string | null;
+            /** @description One stop per gap between consecutive legs, no threshold. Empty with one leg. */
+            stops: components["schemas"]["TripStop"][];
+            /** @description The legs, earliest start first. */
+            trips: components["schemas"]["VehicleTripLeg"][];
+        } | null;
+        /** ReservationVehicleTripVisit */
+        ReservationVehicleTripVisit: {
+            /**
+             * @description Unique identifier of the reservation.
+             * @example a3f9c2e17b4d4e5f8a1b2c3d4e5f6a7b
+             */
+            id: string;
+            /**
+             * Format: date-time
+             * @description When the stay starts (UTC instant).
+             * @example 2026-11-27T16:00:00Z
+             */
+            startTime: string;
+            /**
+             * Format: date-time
+             * @description When the stay ends (UTC instant).
+             * @example 2026-11-29T13:00:00Z
+             */
+            endTime: string;
+            /**
+             * Format: date
+             * @description First day of the reservation: the UTC date of startTime.
+             * @example 2026-11-27
+             */
+            startDate: string;
+            /**
+             * Format: date
+             * @description Last day of the reservation: the UTC date of endTime.
+             * @example 2026-11-29
+             */
+            endDate: string;
+            /**
+             * @description UPCOMING before the start date, ONGOING while the end date is after today, COMPLETED from the end date on (UTC dates).
+             * @example COMPLETED
+             * @enum {string}
+             */
+            status: "COMPLETED" | "ONGOING" | "UPCOMING";
+            checkIn?: components["schemas"]["VisitCheckInResponse"];
+            checkOut?: components["schemas"]["VisitCheckOutResponse"];
+            totals: components["schemas"]["VisitTripTotals"];
+            toCabin?: components["schemas"]["ToCabinTripGroup"];
+            atCabin?: components["schemas"]["LocalTripGroup"];
+            fromCabin?: components["schemas"]["FromCabinTripGroup"];
+        };
+        /**
+         * ReservationVehicleTripsResponse
+         * @description The vehicle trips of the reservations that start in one UTC year: a summary and one visit per reservation that has trips. The visit totals can differ by one minute from the sum of its groups, because every total is rounded once from unrounded values.
+         */
+        ReservationVehicleTripsResponse: {
+            /**
+             * @description The requested year: the UTC year of the start date of the reservations.
+             * @example 2026
+             */
+            year: number;
+            summary: components["schemas"]["VehicleTripYearSummary"];
+            /** @description The reservations of the year that have at least one linked trip, latest start first, then id. Empty when nothing matches. */
+            visits: components["schemas"]["ReservationVehicleTripVisit"][];
         };
         /** ReservationGuestRef */
         ReservationGuestRef: {
@@ -3308,6 +3685,62 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApiError"];
                 };
+            };
+        };
+    };
+    listReservationVehicleTrips: {
+        parameters: {
+            query: {
+                /**
+                 * @description The UTC year of the start date of the reservations.
+                 * @example 2026
+                 */
+                year: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The year summary and the visits with trips; empty visits for a year without. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationVehicleTripsResponse"];
+                };
+            };
+            /** @description year is missing, not a whole number, or too large or small. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The Cloudflare Access token or the API key is missing or invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller has no role in the application, or is a guest user. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Cloudflare Access is not configured for the application. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
