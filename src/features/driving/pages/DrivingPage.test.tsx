@@ -458,9 +458,8 @@ describe('DrivingPage', () => {
       expect(screen.getByText('Innsjekk')).toBeInTheDocument()
       // A leg without places, in the cabin group.
       expect(screen.getByText('Ukjent sted → Ukjent sted')).toBeInTheDocument()
-      // Times are Oslo time (summer time: UTC + 2), the stop is named and timed.
+      // Times are Oslo time (summer time: UTC + 2).
       expect(screen.getAllByText('fre 10. juli 08:00–10:00').length).toBeGreaterThan(0)
-      expect(screen.getByText('Hamar, 20 min')).toBeInTheDocument()
       expect(screen.getAllByText('60,2 km/t').length).toBeGreaterThan(0)
       // The summary card of the visit and every leg show their figures with an icon each.
       const summary = (
@@ -527,14 +526,63 @@ describe('DrivingPage', () => {
       expect(screen.queryByText('Fant ikke besøket')).not.toBeInTheDocument()
     })
 
-    it('names a stop without a city', async () => {
-      stubApi((year) =>
-        vehicleTrips(year, [visit({ toCabin: { ...visit().toCabin!, stops: [{ minutes: 75 }] } })]),
-      )
-      const user = await openDriving()
-      await open(user)
+    describe('stops', () => {
+      // Two trips to the cabin with a stop between them, as the API gives it (a stop is the gap
+      // between two consecutive trips).
+      const withStop = (stop: { city?: string; minutes: number }) => {
+        const base = visit()
+        return visit({
+          toCabin: {
+            ...base.toCabin!,
+            tripCount: 2,
+            stops: [stop],
+            trips: [leg(), leg({ id: 'l1b', startTime: '2026-07-10T08:20:00Z' })],
+          },
+        })
+      }
 
-      expect(screen.getByText('Ukjent sted, 1 t 15 min')).toBeInTheDocument()
+      it('shows a stop on the line between its two trips, not in the summary', async () => {
+        stubApi((year) => vehicleTrips(year, [withStop({ city: 'Hamar', minutes: 20 })]))
+        const user = await openDriving()
+        await open(user)
+
+        const group = screen.getByText('Til hytta').closest('.accordion-item') as HTMLElement
+        const items = [...group.querySelectorAll('.trip-group-legs > .timeline-item')]
+        expect(items).toHaveLength(3)
+        expect(items[1]).toHaveClass('trip-stop')
+        expect(items[1]).toHaveTextContent('Stopp i Hamar · 20 min')
+        expect(group.querySelector('.list')).not.toHaveTextContent('Stopp')
+      })
+
+      it('shows no stop line for a stop without a following trip, or a gap without a stop', async () => {
+        const base = visit()
+        const trip = (id: string) => leg({ id })
+        stubApi((year) =>
+          vehicleTrips(year, [
+            visit({
+              // Two trips, no stop; the other group has a stop after its only trip.
+              toCabin: { ...base.toCabin!, tripCount: 2, trips: [trip('a'), trip('b')], stops: [] },
+              fromCabin: { ...base.fromCabin!, stops: [{ city: 'Hamar', minutes: 5 }] },
+            }),
+          ]),
+        )
+        const user = await openDriving()
+        await open(user)
+
+        const items = (title: string) =>
+          screen.getByText(title).closest('.accordion-item')?.querySelectorAll('.timeline-item')
+        expect(items('Til hytta')).toHaveLength(2)
+        expect(items('Hjem fra hytta')).toHaveLength(1)
+        expect(screen.queryByText(/^Stopp/)).not.toBeInTheDocument()
+      })
+
+      it('names a stop without a city', async () => {
+        stubApi((year) => vehicleTrips(year, [withStop({ minutes: 75 })]))
+        const user = await openDriving()
+        await open(user)
+
+        expect(screen.getByText('Stopp · 1 t 15 min')).toBeInTheDocument()
+      })
     })
 
     it('says so for a year that is not four digits, without asking the API', async () => {

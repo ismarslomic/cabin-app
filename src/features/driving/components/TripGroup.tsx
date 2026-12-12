@@ -7,15 +7,16 @@ import {
   List,
   ListItem,
 } from 'framework7-react'
-import { ChevronDown, Clock, Gauge, type LucideIcon } from 'lucide-react'
-import type { TripLeg } from '@/features/driving/api/vehicle-trips-api.ts'
+import { Fragment } from 'react'
+import { Car, ChevronDown, Clock, Gauge, type LucideIcon } from 'lucide-react'
+import type { TripLeg, TripStop } from '@/features/driving/api/vehicle-trips-api.ts'
 import {
   averageComparison,
   averageDifference,
   driveTone,
   groupHeaderLine,
   legRoute,
-  placeName,
+  stopText,
   tripCountText,
 } from '@/features/driving/lib/trip-model.ts'
 import IconStats from '@/features/driving/components/IconStats.tsx'
@@ -34,7 +35,7 @@ interface TripGroupData {
   averageSpeedKmh?: number
   startCity?: string | null
   endCity?: string | null
-  stops?: { city?: string | null; minutes: number }[]
+  stops?: TripStop[]
   trips: TripLeg[]
 }
 
@@ -67,6 +68,8 @@ export default function TripGroup({
   averageMinutes,
 }: TripGroupProps) {
   const today = todayInOslo()
+  // A stop is the gap between two consecutive trips: stop n is shown between trip n and n + 1.
+  const stops = group.stops ?? []
   const journey = kind === 'journey'
   const subtitle = journey ? groupHeaderLine(group) : undefined
   // A journey without legs has no driving time (its 0 minutes would count as the fastest drive).
@@ -125,42 +128,57 @@ export default function TripGroup({
               {group.averageSpeedKmh !== undefined && (
                 <ListItem title="Snittfart" after={formatSpeedKmh(group.averageSpeedKmh)} />
               )}
-              {group.stops?.map((stop, index) => (
-                <ListItem
-                  key={index}
-                  title="Stopp"
-                  after={`${placeName(stop.city)}, ${formatDuration(stop.minutes)}`}
-                />
-              ))}
             </List>
             <div className="trip-group-legs-label">{tripCountText(group.tripCount)}</div>
-            <List mediaList dividersIos className="trip-group-legs">
-              {group.trips.map((leg) => (
-                <ListItem
-                  key={leg.id}
-                  title={formatInstantRange(leg.startTime, leg.endTime, today)}
-                  text={legRoute(leg.startCity, leg.endCity)}
-                  after={formatKmDecimalUnit(leg.distanceKm)}
-                >
-                  <span slot="footer">
-                    <IconStats
-                      stats={[
-                        {
-                          icon: Clock,
-                          label: 'Kjøretid',
-                          text: formatDuration(leg.drivingMinutes),
-                        },
-                        {
-                          icon: Gauge,
-                          label: 'Snittfart',
-                          text: formatSpeedKmh(leg.averageSpeedKmh),
-                        },
-                      ]}
-                    />
-                  </span>
-                </ListItem>
+            {/* Framework7's timeline is plain CSS (`.timeline`, `.timeline-item`): framework7-react
+                has no component for it. The divider is the dot with the line to the next trip; a
+                trip's dot holds a car icon. */}
+            <div className="timeline trip-group-legs">
+              {group.trips.map((leg, index) => (
+                <Fragment key={leg.id}>
+                  <div className="timeline-item">
+                    <div className="timeline-item-divider">
+                      <Car size={14} aria-hidden="true" />
+                    </div>
+                    <div className="timeline-item-content trip-leg">
+                      <div className="trip-leg-main">
+                        <div className="timeline-item-title">
+                          {formatInstantRange(leg.startTime, leg.endTime, today)}
+                        </div>
+                        <div className="timeline-item-subtitle">
+                          {legRoute(leg.startCity, leg.endCity)}
+                        </div>
+                        <div className="timeline-item-time">
+                          <IconStats
+                            stats={[
+                              {
+                                icon: Clock,
+                                label: 'Kjøretid',
+                                text: formatDuration(leg.drivingMinutes),
+                              },
+                              {
+                                icon: Gauge,
+                                label: 'Snittfart',
+                                text: formatSpeedKmh(leg.averageSpeedKmh),
+                              },
+                            ]}
+                          />
+                        </div>
+                      </div>
+                      <span className="trip-leg-distance">
+                        {formatKmDecimalUnit(leg.distanceKm)}
+                      </span>
+                    </div>
+                  </div>
+                  {stops[index] && index < group.trips.length - 1 && (
+                    <div className="timeline-item trip-stop">
+                      <div className="timeline-item-divider" />
+                      <div className="timeline-item-content">{stopText(stops[index])}</div>
+                    </div>
+                  )}
+                </Fragment>
               ))}
-            </List>
+            </div>
           </AccordionContent>
         </AccordionItem>
       </Accordion>

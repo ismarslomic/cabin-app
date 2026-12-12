@@ -7,6 +7,7 @@ import {
   groupHeaderLine,
   legRoute,
   placeName,
+  stopText,
   visitRowStats,
   visitState,
   tripCountText,
@@ -109,6 +110,17 @@ describe('groupHeaderLine', () => {
       { route: 'A → B' },
     )
     expect(groupHeaderLine({ drivingMinutes: 0, trips: [] })).toBeUndefined()
+  })
+})
+
+describe('stopText', () => {
+  it('names the city of the stop and how long it lasted', () => {
+    expect(stopText({ city: 'Flå', minutes: 3 })).toBe('Stopp i Flå · 3 min')
+  })
+
+  it('leaves out an unknown city', () => {
+    expect(stopText({ minutes: 75 })).toBe('Stopp · 1 t 15 min')
+    expect(stopText({ city: null, minutes: 20 })).toBe('Stopp · 20 min')
   })
 })
 

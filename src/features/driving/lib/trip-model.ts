@@ -1,4 +1,4 @@
-import type { TripLeg, TripVisit } from '@/features/driving/api/vehicle-trips-api.ts'
+import type { TripLeg, TripStop, TripVisit } from '@/features/driving/api/vehicle-trips-api.ts'
 import { formatDuration } from '@/shared/lib/duration.ts'
 import { instantToOslo } from '@/shared/lib/times.ts'
 
@@ -103,6 +103,18 @@ export function groupHeaderLine(group: {
     route: `${end(group.startCity, departure)} → ${end(group.endCity, arrival)}`,
     duration: formatDuration(group.drivingMinutes),
   }
+}
+
+/**
+ * The stop between two trips: "Stopp i Flå · 3 min", or "Stopp · 3 min" when the city is unknown.
+ *
+ * @example
+ * stopText({ city: 'Flå', minutes: 3 }) // 'Stopp i Flå · 3 min'
+ * stopText({ minutes: 75 }) // 'Stopp · 1 t 15 min'
+ */
+export function stopText(stop: TripStop): string {
+  const duration = formatDuration(stop.minutes)
+  return stop.city ? `Stopp i ${stop.city} · ${duration}` : `Stopp · ${duration}`
 }
 
 export type DriveTone = 'faster' | 'slower'

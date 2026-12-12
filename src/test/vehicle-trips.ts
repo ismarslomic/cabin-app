@@ -45,7 +45,7 @@ export function visit(overrides: Partial<TripVisit> = {}): TripVisit {
       averageSpeedKmh: 60.17,
       startCity: 'Oslo',
       endCity: 'Lillehammer',
-      stops: [{ city: 'Hamar', minutes: 20 }],
+      stops: [],
       trips: [leg()],
     },
     atCabin: null,
