@@ -1,0 +1,8 @@
+/* A drive clearly shorter or longer than the average of the year (`driveTone`). */
+.drive-faster {
+  color: var(--cabin-success);
+}
+
+.drive-slower {
+  color: var(--cabin-warning);
+}

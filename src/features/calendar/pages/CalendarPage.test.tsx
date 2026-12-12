@@ -195,9 +195,9 @@ describe('CalendarPage', () => {
     const currentCard = await cardByTitle('Gjeldende besøk')
     const nextCard = await cardByTitle('Neste besøk')
 
-    expect(previousCard.closest('.reservation-card')).toHaveClass('reservation-card-past')
-    expect(currentCard.closest('.reservation-card')).toHaveClass('reservation-card-current')
-    expect(nextCard.closest('.reservation-card')).toHaveClass('reservation-card-next')
+    expect(previousCard.closest('.reservation-card')).toHaveClass('state-card-past')
+    expect(currentCard.closest('.reservation-card')).toHaveClass('state-card-current')
+    expect(nextCard.closest('.reservation-card')).toHaveClass('state-card-next')
     // Status lines come from the group and the server's numbers (and the order of the year).
     expect(within(previousCard).getByText('1 natt')).toBeInTheDocument()
     expect(within(currentCard).getByText('På hytta nå · 1 natt igjen')).toBeInTheDocument()

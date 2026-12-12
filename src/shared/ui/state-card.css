@@ -1,0 +1,50 @@
+/* The card of a reservation or a visit: titled with its state (a dot, the name, the number) in the
+   state color. The state colors come from the shared reservation-state tokens in theme.css. */
+.state-card-current {
+  --state-color: var(--cabin-current);
+}
+
+.state-card-next {
+  --state-color: var(--cabin-upcoming);
+}
+
+.state-card-past {
+  --state-color: var(--cabin-past);
+}
+
+.state-card-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  color: var(--state-color);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.state-card-order {
+  margin-left: 6px;
+  color: var(--cabin-muted);
+}
+
+.state-card-dot {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--state-color);
+}
+
+/* Cards are 16px apart and 16px above the reserve button (margins do not collapse in the page's flex column). */
+.state-card {
+  margin-bottom: 16px;
+  /* Let a long date range wrap instead of being cut off next to the avatars or the trip count. */
+  --f7-list-item-title-white-space: normal;
+}
+
+/* Stacked cards: the next card's own top margin would add to the 16px above it. */
+.state-card + .state-card {
+  margin-top: 0;
+}

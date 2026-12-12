@@ -63,6 +63,6 @@ describe('ReservationCard', () => {
     expect(await screen.findByText('Tidligere besøk')).toBeInTheDocument()
     expect(screen.getByText('2 netter')).toBeInTheDocument()
     const card = container.querySelector('[data-reservation-id="_r1"]')
-    expect(card).toHaveClass('reservation-card', 'reservation-card-past')
+    expect(card).toHaveClass('reservation-card', 'state-card-past')
   })
 })

@@ -22,8 +22,33 @@
   font-size: 14px;
 }
 
-.trip-group-end {
+/* The title is as big as the other titles of the page (a list item title is 17px), not the 14px
+   the block gives. */
+.trip-group-title {
+  font-size: 17px;
   font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The end of the header: the driving time, and beneath it how far it is from the average. */
+.trip-group-end-column {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.trip-group-end {
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.trip-group-delta {
+  color: var(--cabin-muted);
+  font-size: 13px;
   white-space: nowrap;
 }
 
@@ -36,13 +61,90 @@
   transform: rotate(180deg);
 }
 
-/* The duration wraps as a unit: "(4 t 50 min)" is never split over two lines. */
-.trip-group-duration {
-  white-space: nowrap;
+/* The label above the trips of a group ("4 TURER"): the heading of the list under it, in the style of
+   the card heading, with the number of trips it holds. */
+.trip-group-legs-label {
+  padding: 12px 16px 0;
+  color: var(--cabin-muted);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
-/* Let a leg's date and time wrap instead of being cut off next to the distance (a leg across
-   midnight has two dates). */
+/* The trips of a group as Framework7's timeline: a dot per trip, with a car in it, on a line to the
+   next. The timeline's own look (dot color, gaps) is set with its variables; the rest below only
+   fits it into the group: a narrow gutter, a bigger dot for the icon, a calmer line. */
 .trip-group-legs {
-  --f7-list-item-title-white-space: normal;
+  /* A dot a little lighter than the card, with the car in the text color. */
+  --f7-timeline-divider-color: color-mix(in srgb, var(--cabin-muted) 25%, transparent);
+  --f7-timeline-inner-block-margin-vertical: 2px;
+  --f7-timeline-item-title-font-size: 15px;
+  --f7-timeline-item-title-font-weight: 500;
+  --f7-timeline-item-subtitle-font-size: 14px;
+  --f7-timeline-item-time-font-size: 13px;
+}
+
+/* The group is a strong block, where a timeline has no padding of its own (`.block-strong
+   .timeline`): three classes here, so it wins whatever the order of the style sheets. */
+.trip-group.block-strong .trip-group-legs {
+  padding: 8px 16px 4px;
+}
+
+.trip-group-legs .timeline-item-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin: 0 12px 0 0;
+  color: var(--f7-text-color);
+}
+
+.trip-group-legs .timeline-item-divider::before,
+.trip-group-legs .timeline-item-divider::after {
+  background: color-mix(in srgb, var(--cabin-muted) 50%, transparent);
+}
+
+.trip-group-legs .trip-stop .timeline-item-divider {
+  /* A stop has no dot: only the line goes on, in the middle of the dot's column (26px + 12px). */
+  align-self: stretch;
+  width: 1px;
+  height: auto;
+  margin: 0 24.5px 0 12.5px;
+  background: color-mix(in srgb, var(--cabin-muted) 50%, transparent);
+}
+
+.trip-stop .timeline-item-content {
+  margin: 0;
+  color: var(--cabin-muted);
+  font-size: 13px;
+}
+
+.trip-group-legs .trip-leg {
+  display: flex;
+  flex: 1;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin: 0;
+}
+
+.trip-leg-main {
+  min-width: 0;
+}
+
+.trip-group-legs .timeline-item-subtitle {
+  color: var(--cabin-muted);
+}
+
+.trip-group-legs .timeline-item-time {
+  /* Also for the last child: Framework7 takes the margin off a time that is the first or last. */
+  margin-top: 2px;
+}
+
+.trip-leg-distance {
+  color: var(--cabin-muted);
+  font-size: 15px;
+  white-space: nowrap;
 }

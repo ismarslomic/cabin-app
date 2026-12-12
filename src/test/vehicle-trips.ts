@@ -35,6 +35,7 @@ export function visit(overrides: Partial<TripVisit> = {}): TripVisit {
     endTime: '2026-07-12T10:00:00Z',
     startDate: '2026-07-10',
     endDate: '2026-07-12',
+    reservationOrderInYear: 12,
     status: 'COMPLETED',
     totals: { tripCount: 2, distanceKm: 240.68, drivingMinutes: 240, averageSpeedKmh: 60.17 },
     toCabin: {
@@ -44,7 +45,7 @@ export function visit(overrides: Partial<TripVisit> = {}): TripVisit {
       averageSpeedKmh: 60.17,
       startCity: 'Oslo',
       endCity: 'Lillehammer',
-      stops: [{ city: 'Hamar', minutes: 20 }],
+      stops: [],
       trips: [leg()],
     },
     atCabin: null,

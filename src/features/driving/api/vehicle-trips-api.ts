@@ -5,6 +5,7 @@ import { appFetch } from '@/shared/lib/http.ts'
 export type VehicleTrips = components['schemas']['ReservationVehicleTripsResponse']
 export type TripVisit = components['schemas']['ReservationVehicleTripVisit']
 export type TripLeg = components['schemas']['VehicleTripLeg']
+export type TripStop = components['schemas']['TripStop']
 
 /**
  * The visits of a year that have vehicle trips, latest first, with the totals of the year. The

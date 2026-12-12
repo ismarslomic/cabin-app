@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
+  averageComparison,
+  averageDifference,
+  driveTone,
   groupRoute,
   groupHeaderLine,
   legRoute,
   placeName,
+  stopText,
   visitRowStats,
+  visitState,
   tripCountText,
 } from '@/features/driving/lib/trip-model.ts'
 
@@ -108,28 +113,105 @@ describe('groupHeaderLine', () => {
   })
 })
 
-describe('visitRowStats', () => {
-  const totals = { distanceKm: 427.8 }
+describe('stopText', () => {
+  it('names the city of the stop and how long it lasted', () => {
+    expect(stopText({ city: 'Flå', minutes: 3 })).toBe('Stopp i Flå · 3 min')
+  })
 
-  it('gives the distance and the drives to and from the cabin', () => {
+  it('leaves out an unknown city', () => {
+    expect(stopText({ minutes: 75 })).toBe('Stopp · 1 t 15 min')
+    expect(stopText({ city: null, minutes: 20 })).toBe('Stopp · 20 min')
+  })
+})
+
+describe('driveTone', () => {
+  it('marks a drive 10 minutes or more shorter or longer than the average', () => {
+    expect(driveTone(200, 220)).toBe('faster')
+    expect(driveTone(210, 220)).toBe('faster')
+    expect(driveTone(230, 220)).toBe('slower')
+    expect(driveTone(250, 220)).toBe('slower')
+  })
+
+  it('leaves a drive less than 10 minutes from the average unmarked', () => {
+    expect(driveTone(211, 220)).toBeUndefined()
+    expect(driveTone(220, 220)).toBeUndefined()
+    expect(driveTone(229, 220)).toBeUndefined()
+  })
+
+  it('is the same for a short and a long average', () => {
+    expect(driveTone(30, 40)).toBe('faster')
+    expect(driveTone(31, 40)).toBeUndefined()
+    expect(driveTone(308, 318)).toBe('faster')
+    expect(driveTone(309, 318)).toBeUndefined()
+  })
+
+  it('has no tone without an average', () => {
+    expect(driveTone(200, null)).toBeUndefined()
+    expect(driveTone(200, undefined)).toBeUndefined()
+  })
+})
+
+describe('averageComparison', () => {
+  it('says how far a drive is from the average', () => {
+    expect(averageComparison(208, 220)).toBe('12 min raskere')
+    expect(averageComparison(285, 220)).toBe('1 t 5 min tregere')
+    expect(averageComparison(220, 220)).toBe('Som snittet')
+  })
+
+  it('says nothing without an average', () => {
+    expect(averageComparison(208, null)).toBeUndefined()
+  })
+})
+
+describe('averageDifference', () => {
+  it('gives the distance from the average with a sign', () => {
+    expect(averageDifference(209, 220)).toBe('−11 min')
+    expect(averageDifference(285, 220)).toBe('+1 t 5 min')
+    expect(averageDifference(220, 220)).toBe('0 min')
+  })
+
+  it('says nothing without an average', () => {
+    expect(averageDifference(209, null)).toBeUndefined()
+  })
+})
+
+describe('visitRowStats', () => {
+  it('gives the drives to and from the cabin', () => {
     expect(
-      visitRowStats({
-        totals,
-        toCabin: { drivingMinutes: 200 },
-        fromCabin: { drivingMinutes: 253 },
-      }),
+      visitRowStats({ toCabin: { drivingMinutes: 200 }, fromCabin: { drivingMinutes: 253 } }),
     ).toEqual([
-      { kind: 'distance', text: '427,8 km' },
-      { kind: 'toCabin', text: '3 t 20 min' },
-      { kind: 'fromCabin', text: '4 t 13 min' },
+      { kind: 'toCabin', text: '3 t 20 min', tone: undefined },
+      { kind: 'fromCabin', text: '4 t 13 min', tone: undefined },
+    ])
+  })
+
+  it('gives each drive its tone against the averages', () => {
+    expect(
+      visitRowStats(
+        { toCabin: { drivingMinutes: 200 }, fromCabin: { drivingMinutes: 253 } },
+        { toCabin: 230, fromCabin: 220 },
+      ),
+    ).toEqual([
+      { kind: 'toCabin', text: '3 t 20 min', tone: 'faster' },
+      { kind: 'fromCabin', text: '4 t 13 min', tone: 'slower' },
     ])
   })
 
   it('leaves out a missing group', () => {
-    expect(visitRowStats({ totals, fromCabin: { drivingMinutes: 45 } })).toEqual([
-      { kind: 'distance', text: '427,8 km' },
-      { kind: 'fromCabin', text: '45 min' },
+    expect(visitRowStats({ fromCabin: { drivingMinutes: 45 } })).toEqual([
+      { kind: 'fromCabin', text: '45 min', tone: undefined },
     ])
-    expect(visitRowStats({ totals, toCabin: null, fromCabin: null })).toHaveLength(1)
+    expect(visitRowStats({ toCabin: null, fromCabin: null })).toEqual([])
+  })
+})
+
+describe('visitState', () => {
+  it('gives the title and state color of a visit', () => {
+    expect(visitState('COMPLETED')).toEqual({
+      label: 'Tidligere besøk',
+      className: 'state-card-past',
+    })
+    expect(visitState('ONGOING').className).toBe('state-card-current')
+    expect(visitState('UPCOMING')).toEqual({ label: 'Neste besøk', className: 'state-card-next' })
   })
 })
