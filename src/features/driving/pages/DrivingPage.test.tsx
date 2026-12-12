@@ -102,8 +102,8 @@ describe('DrivingPage', () => {
     expect(
       screen.getByRole('img', { name: 'Kjøretid hjem fra hytta' }).parentElement,
     ).toHaveTextContent('4 t 13 min')
-    expect(screen.getByText('2 turer')).toBeInTheDocument()
-    // A completed visit has no status icon.
+    // The trip count and the distance sit together on the right of the card.
+    expect(screen.getByText('2 turer').closest('.visit-summary')).toHaveTextContent('240,7 km')
     expect(screen.getByText('241', { selector: '.stat-card-value' })).toBeInTheDocument()
     expect(screen.getByText('4 t', { selector: '.stat-card-value' })).toBeInTheDocument()
     // The averages to and from the cabin of the year (the visit drove 3 t 20 min and 4 t 13 min).
@@ -125,14 +125,20 @@ describe('DrivingPage', () => {
   })
 
   it.each([
-    ['ONGOING', 'Pågår'],
-    ['UPCOMING', 'Kommende'],
-  ] as const)('shows a %s visit with its own icon', async (status, label) => {
-    stubApi((year) => vehicleTrips(year, [visit({ status })]))
-    await openDriving()
+    ['COMPLETED', 'Tidligere besøk', 'past'],
+    ['ONGOING', 'Gjeldende besøk', 'current'],
+    ['UPCOMING', 'Neste besøk', 'next'],
+  ] as const)(
+    'titles a %s visit with its state and its number in the year',
+    async (status, label, stateClass) => {
+      stubApi((year) => vehicleTrips(year, [visit({ status, reservationOrderInYear: 22 })]))
+      await openDriving()
 
-    expect(await screen.findByRole('img', { name: label })).toBeInTheDocument()
-  })
+      const heading = (await screen.findByText(label)).closest('.state-card-heading')
+      expect(heading).toHaveTextContent(`${label}#22`)
+      expect(heading?.closest('.state-card')).toHaveClass(`state-card-${stateClass}`)
+    },
+  )
 
   it('steps back a year, loads it, and can step forward again but not past this year', async () => {
     const fetchMock = stubApi((year) =>

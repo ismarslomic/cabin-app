@@ -109,27 +109,19 @@ describe('groupHeaderLine', () => {
 })
 
 describe('visitRowStats', () => {
-  const totals = { distanceKm: 427.8 }
-
-  it('gives the distance and the drives to and from the cabin', () => {
+  it('gives the drives to and from the cabin', () => {
     expect(
-      visitRowStats({
-        totals,
-        toCabin: { drivingMinutes: 200 },
-        fromCabin: { drivingMinutes: 253 },
-      }),
+      visitRowStats({ toCabin: { drivingMinutes: 200 }, fromCabin: { drivingMinutes: 253 } }),
     ).toEqual([
-      { kind: 'distance', text: '427,8 km' },
       { kind: 'toCabin', text: '3 t 20 min' },
       { kind: 'fromCabin', text: '4 t 13 min' },
     ])
   })
 
   it('leaves out a missing group', () => {
-    expect(visitRowStats({ totals, fromCabin: { drivingMinutes: 45 } })).toEqual([
-      { kind: 'distance', text: '427,8 km' },
+    expect(visitRowStats({ fromCabin: { drivingMinutes: 45 } })).toEqual([
       { kind: 'fromCabin', text: '45 min' },
     ])
-    expect(visitRowStats({ totals, toCabin: null, fromCabin: null })).toHaveLength(1)
+    expect(visitRowStats({ toCabin: null, fromCabin: null })).toEqual([])
   })
 })

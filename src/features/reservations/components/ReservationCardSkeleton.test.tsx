@@ -13,8 +13,8 @@ describe('ReservationCardSkeleton', () => {
     )
 
     expect(await screen.findByText('Neste besøk')).toBeInTheDocument()
-    expect(container.querySelector('.reservation-card-next')).not.toBeNull()
-    expect(container.querySelector('.reservation-dot')).not.toBeNull()
+    expect(container.querySelector('.state-card-next')).not.toBeNull()
+    expect(container.querySelector('.state-card-dot')).not.toBeNull()
   })
 
   it('has a gray bar as title and no state color without them', async () => {
@@ -26,10 +26,12 @@ describe('ReservationCardSkeleton', () => {
 
     // The skeleton is aria-hidden, so wait for it by its class.
     await waitFor(() => {
-      expect(container.querySelector('.reservation-heading .skeleton-text')).not.toBeNull()
+      expect(container.querySelector('.state-card-heading .skeleton-text')).not.toBeNull()
     })
-    expect(container.querySelector('.reservation-dot')).toBeNull()
-    expect(container.querySelector('[class*="reservation-card-"]')).toBeNull()
+    expect(container.querySelector('.state-card-dot')).toBeNull()
+    expect(
+      container.querySelector('.state-card-current, .state-card-next, .state-card-past'),
+    ).toBeNull()
     expect(container.querySelectorAll('.reservation-skeleton-avatar')).toHaveLength(4)
   })
 
@@ -41,6 +43,8 @@ describe('ReservationCardSkeleton', () => {
     )
 
     expect(await screen.findByText('Neste besøk')).toBeInTheDocument()
-    expect(container.querySelector('[class*="reservation-card-"]')).toBeNull()
+    expect(
+      container.querySelector('.state-card-current, .state-card-next, .state-card-past'),
+    ).toBeNull()
   })
 })

@@ -2,6 +2,7 @@ import { List, ListItem } from 'framework7-react'
 import type { CardGuest } from '@/features/reservations/api/types.ts'
 import AvatarStack from '@/features/reservations/components/AvatarStack.tsx'
 import { formatDateRange, todayInOslo } from '@/shared/lib/dates.ts'
+import '@/shared/ui/state-card.css'
 import './ReservationCard.css'
 
 interface ReservationCardProps {
@@ -45,7 +46,7 @@ export default function ReservationCard({
       strong
       inset
       mediaList
-      className={`reservation-card reservation-card-${kind}`}
+      className={`state-card state-card-${kind} reservation-card`}
       data-reservation-id={reservationId}
     >
       <ListItem
@@ -59,10 +60,10 @@ export default function ReservationCard({
             : undefined
         }
       >
-        <span slot="header" className="reservation-heading">
-          <span className="reservation-dot" aria-hidden="true" />
+        <span slot="header" className="state-card-heading">
+          <span className="state-card-dot" aria-hidden="true" />
           {title}
-          <span className="reservation-order">#{order}</span>
+          <span className="state-card-order">#{order}</span>
         </span>
         <span slot="footer" className="reservation-status">
           {statusText}

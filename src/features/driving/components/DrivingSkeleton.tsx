@@ -1,5 +1,6 @@
 import { Block, Card, List, ListItem } from 'framework7-react'
 import '@/shared/ui/StatGrid.css'
+import '@/shared/ui/state-card.css'
 import './DrivingSkeleton.css'
 import './visit-row.css'
 
@@ -29,10 +30,17 @@ export default function DrivingSkeleton() {
           </div>
         </Block>
         {[0, 1, 2].map((row) => (
-          <List key={row} strong inset mediaList className="visit-card">
+          <List key={row} strong inset mediaList className="state-card">
             <ListItem>
+              <span slot="header" className="state-card-heading">
+                <span className={wave}>Xxxxxxxxxxxx</span>
+              </span>
               <span slot="title" className={wave}>
                 Xxxxxxxxxxxxxxxxxx
+              </span>
+              <span slot="after" className="visit-summary">
+                <span className={`visit-trip-count ${wave}`}>Xxxxxxx</span>
+                <span className={wave}>Xxxxxxxxx</span>
               </span>
               <span slot="text" className={wave}>
                 Xxxxxxxxxxxxxxx

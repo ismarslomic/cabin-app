@@ -1,5 +1,4 @@
 import type { TripLeg } from '@/features/driving/api/vehicle-trips-api.ts'
-import { formatKmDecimalUnit } from '@/shared/lib/distance.ts'
 import { formatDuration } from '@/shared/lib/duration.ts'
 import { instantToOslo } from '@/shared/lib/times.ts'
 
@@ -88,24 +87,21 @@ export function groupHeaderLine(group: {
   }
 }
 
-export type RowStatKind = 'distance' | 'toCabin' | 'fromCabin'
+export type RowStatKind = 'toCabin' | 'fromCabin'
 
 /**
- * The figures on a visit row: the distance, then the driving time to the cabin and from it. A
- * group the visit does not have is left out.
+ * The driving time to the cabin and from it on a visit row. A group the visit does not have is
+ * left out. The distance is not here: the row shows it beside the trip count.
  *
  * @example
- * visitRowStats({ totals: { distanceKm: 427.8 }, toCabin: { drivingMinutes: 200 }, fromCabin: null })
- * // [{ kind: 'distance', text: '427,8 km' }, { kind: 'toCabin', text: '3 t 20 min' }]
+ * visitRowStats({ toCabin: { drivingMinutes: 200 }, fromCabin: null })
+ * // [{ kind: 'toCabin', text: '3 t 20 min' }]
  */
 export function visitRowStats(visit: {
-  totals: { distanceKm: number }
   toCabin?: { drivingMinutes: number } | null
   fromCabin?: { drivingMinutes: number } | null
 }): { kind: RowStatKind; text: string }[] {
-  const stats: { kind: RowStatKind; text: string }[] = [
-    { kind: 'distance', text: formatKmDecimalUnit(visit.totals.distanceKm) },
-  ]
+  const stats: { kind: RowStatKind; text: string }[] = []
   if (visit.toCabin)
     stats.push({ kind: 'toCabin', text: formatDuration(visit.toCabin.drivingMinutes) })
   if (visit.fromCabin) {

@@ -1,4 +1,5 @@
 import { List, ListItem } from 'framework7-react'
+import '@/shared/ui/state-card.css'
 import './AvatarStack.css'
 import './ReservationCard.css'
 import './ReservationCardSkeleton.css'
@@ -25,14 +26,16 @@ export default function ReservationCardSkeleton({ title, kind }: ReservationCard
       strong
       inset
       mediaList
-      className={kind ? `reservation-card reservation-card-${kind}` : 'reservation-card'}
+      className={
+        kind ? `state-card state-card-${kind} reservation-card` : 'state-card reservation-card'
+      }
       aria-hidden="true"
     >
       <ListItem>
-        <span slot="header" className="reservation-heading">
+        <span slot="header" className="state-card-heading">
           {title ? (
             <>
-              <span className="reservation-dot" />
+              <span className="state-card-dot" />
               {title}
             </>
           ) : (
