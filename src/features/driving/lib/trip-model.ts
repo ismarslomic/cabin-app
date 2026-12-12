@@ -1,6 +1,23 @@
-import type { TripLeg } from '@/features/driving/api/vehicle-trips-api.ts'
+import type { TripLeg, TripVisit } from '@/features/driving/api/vehicle-trips-api.ts'
 import { formatDuration } from '@/shared/lib/duration.ts'
 import { instantToOslo } from '@/shared/lib/times.ts'
+
+const VISIT_STATE: Record<TripVisit['status'], { label: string; className: string }> = {
+  ONGOING: { label: 'Gjeldende besøk', className: 'state-card-current' },
+  UPCOMING: { label: 'Neste besøk', className: 'state-card-next' },
+  COMPLETED: { label: 'Tidligere besøk', className: 'state-card-past' },
+}
+
+/**
+ * The title and the state color class (`state-card.css`) of a visit, the same as on a reservation
+ * card in the Kalender tab.
+ *
+ * @example
+ * visitState('COMPLETED') // { label: 'Tidligere besøk', className: 'state-card-past' }
+ */
+export function visitState(status: TripVisit['status']): { label: string; className: string } {
+  return VISIT_STATE[status]
+}
 
 export const UNKNOWN_PLACE = 'Ukjent sted'
 
@@ -50,7 +67,8 @@ export function tripCountText(count: number): string {
 /**
  * The header line of a trip to or from the cabin: each end with its city and the time of day (Oslo
  * time), and the driving time: `{ route: 'Oslo 15:07 → Ullsåk 18:26', duration: '3 t 20 min' }`.
- * They are apart so the page can keep the duration together when the line wraps. The times are the
+ * They are apart because the page shows the route under the title and the duration at the end of
+ * the header. The times are the
  * start of the earliest leg and the end of the latest. A missing city leaves only the time on that
  * side. Without legs there are no times, and the route is only the cities (`groupRoute`, no
  * duration). Only the time of day is shown: a trip across midnight reads "23:00 → 01:00", which is
@@ -133,6 +151,25 @@ export function averageComparison(
   const difference = Math.round(minutes) - average
   if (difference === 0) return 'Som snittet'
   return `${formatDuration(Math.abs(difference))} ${difference < 0 ? 'raskere' : 'tregere'}`
+}
+
+/**
+ * How far a drive is from the average of the year, short enough for a header: "−11 min" (shorter)
+ * or "+1 t 5 min" (longer), with a real minus sign. `undefined` without an average. The color of
+ * the drive says which way is better; `averageComparison` has the same in words.
+ *
+ * @example
+ * averageDifference(209, 220) // '−11 min'
+ * averageDifference(285, 220) // '+1 t 5 min'
+ * averageDifference(209, null) // undefined
+ */
+export function averageDifference(
+  minutes: number,
+  average: number | null | undefined,
+): string | undefined {
+  if (average == null) return undefined
+  const difference = Math.round(minutes) - average
+  return `${difference < 0 ? '−' : difference > 0 ? '+' : ''}${formatDuration(Math.abs(difference))}`
 }
 
 export type RowStatKind = 'toCabin' | 'fromCabin'

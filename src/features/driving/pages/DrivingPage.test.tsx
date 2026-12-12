@@ -132,8 +132,8 @@ describe('DrivingPage', () => {
         .map((icon) => icon.parentElement as HTMLElement)
         .find((element) => element.textContent === text)
     await screen.findAllByText('240,7 km')
-    expect(stat('2 t')).toHaveClass('icon-stat-faster')
-    expect(stat('3 t 20 min')).toHaveClass('icon-stat-slower')
+    expect(stat('2 t')).toHaveClass('drive-faster')
+    expect(stat('3 t 20 min')).toHaveClass('drive-slower')
     expect(stat('2 t 40 min')?.className).toBe('icon-stat')
     for (const icon of screen.getAllByRole('img', { name: 'Kjøretid hjem fra hytta' })) {
       expect(icon.parentElement?.className).toBe('icon-stat')
@@ -247,6 +247,58 @@ describe('DrivingPage', () => {
       await screen.findByText('Kjøring under besøket')
     }
 
+    it.each([
+      ['COMPLETED', 'Tidligere besøk', 'past'],
+      ['ONGOING', 'Gjeldende besøk', 'current'],
+      ['UPCOMING', 'Neste besøk', 'next'],
+    ] as const)('titles a %s visit like its row on the list', async (status, label, stateClass) => {
+      stubApi((year) => vehicleTrips(year, [visit({ status, reservationOrderInYear: 22 })]))
+      const user = await openDriving()
+      await open(user)
+
+      const page = document.querySelector('.page[data-name="driving-visit"]') as HTMLElement
+      const heading = within(page).getByText(label).closest('.state-card-heading')
+      expect(heading).toHaveTextContent(`${label}#22`)
+      expect(heading?.closest(`.state-card-${stateClass}`)).not.toBeNull()
+    })
+
+    it('shows a longer drive as plus, and no difference in the header for a drive near the average', async () => {
+      // To the cabin 120 minutes against 100: 20 longer. Home against 125: 5 shorter, not marked.
+      stubApi((year) =>
+        vehicleTrips(year, [visit()], {
+          ...vehicleTrips(year, [visit()]).summary,
+          avgToCabinMinutes: 100,
+          avgFromCabinMinutes: 125,
+        }),
+      )
+      const user = await openDriving()
+      await open(user)
+
+      const group = (title: string) =>
+        screen.getByText(title).closest('.accordion-item') as HTMLElement
+      expect(group('Til hytta').querySelector('.trip-group-end')).toHaveClass('drive-slower')
+      expect(group('Til hytta').querySelector('.trip-group-delta')).toHaveTextContent('+20 min')
+      expect(group('Hjem fra hytta').querySelector('.trip-group-delta')).toBeNull()
+      // The open group still has the comparison in words, marked or not.
+      expect(group('Hjem fra hytta')).toHaveTextContent('Mot snittet5 min raskere')
+    })
+
+    it('puts the direction icon of the list before the titles of the journeys only', async () => {
+      stubApi((year) =>
+        vehicleTrips(year, [
+          visit({ atCabin: { tripCount: 1, distanceKm: 3.2, drivingMinutes: 6, trips: [leg()] } }),
+        ]),
+      )
+      const user = await openDriving()
+      await open(user)
+
+      const icon = (title: string) =>
+        screen.getByText(title).closest('.accordion-item')?.querySelector('.trip-group-title svg')
+      expect(icon('Til hytta')).not.toBeNull()
+      expect(icon('Hjem fra hytta')).not.toBeNull()
+      expect(icon('På hytta')).toBeNull()
+    })
+
     it('compares each journey with the average of the year', async () => {
       // To the cabin 120 minutes against an average of 132; no average home, so no comparison there.
       stubApi((year) =>
@@ -262,6 +314,42 @@ describe('DrivingPage', () => {
       const group = (title: string) => screen.getByText(title).closest('.accordion-item')
       expect(group('Til hytta')).toHaveTextContent('Mot snittet12 min raskere')
       expect(group('Hjem fra hytta')).not.toHaveTextContent('Mot snittet')
+      // The driving time in the header of the group is colored like on the list, only with an average.
+      const duration = (title: string) =>
+        (group(title) as HTMLElement).querySelector('.trip-group-end')
+      expect(duration('Til hytta')).toHaveClass('drive-faster')
+      // A marked drive says how far it is from the average beneath the time; an unmarked one, or
+      // one without an average, does not.
+      const delta = (title: string) =>
+        (group(title) as HTMLElement).querySelector('.trip-group-delta')
+      expect(delta('Til hytta')).toHaveTextContent('−12 min')
+      expect(delta('Hjem fra hytta')).toBeNull()
+      expect(duration('Hjem fra hytta')?.className).toBe('trip-group-end')
+    })
+
+    it('shows the distance, uncolored and uncompared, at the end of a journey without legs', async () => {
+      const base = visit()
+      const visits = [visit({ toCabin: { ...base.toCabin!, trips: [] } })]
+      // An average far above the group's 120 minutes: with a drive time it would be "faster".
+      stubApi((year) =>
+        vehicleTrips(year, visits, {
+          ...vehicleTrips(year, visits).summary,
+          avgToCabinMinutes: 200,
+          avgFromCabinMinutes: 200,
+        }),
+      )
+      const user = await openDriving()
+      await open(user)
+
+      const group = (title: string) => screen.getByText(title).closest('.accordion-item')
+      const end = (title: string) => (group(title) as HTMLElement).querySelector('.trip-group-end')
+      expect(end('Til hytta')).toHaveTextContent('120,3 km')
+      expect(end('Til hytta')?.className).toBe('trip-group-end')
+      expect(group('Til hytta')).not.toHaveTextContent('Mot snittet')
+      // The journey with legs is still timed, colored and compared.
+      expect(end('Hjem fra hytta')).toHaveTextContent('2 t')
+      expect(end('Hjem fra hytta')).toHaveClass('drive-faster')
+      expect(group('Hjem fra hytta')).toHaveTextContent('Mot snittet1 t 20 min raskere')
     })
 
     it('shows the groups, with the cabin group collapsed', async () => {
@@ -291,8 +379,8 @@ describe('DrivingPage', () => {
       }
       const subtitle = (title: string) =>
         (group(title) as HTMLElement).querySelector('.trip-group-route')?.textContent
-      expect(subtitle('Til hytta')).toBe('Oslo 08:00 → Lillehammer 10:00 (2 t)')
-      expect(subtitle('Hjem fra hytta')).toBe('Lillehammer 12:00 → Oslo 14:00 (2 t)')
+      expect(subtitle('Til hytta')).toBe('Oslo 08:00 → Lillehammer 10:00')
+      expect(subtitle('Hjem fra hytta')).toBe('Lillehammer 12:00 → Oslo 14:00')
       // The cabin group has no cities or times: the distance under the title, the trips at the end.
       expect(subtitle('På hytta')).toBe('3,2 km')
       expect((group('På hytta') as HTMLElement).querySelector('.trip-group-end')?.textContent).toBe(
@@ -300,7 +388,7 @@ describe('DrivingPage', () => {
       )
       expect(
         (group('Til hytta') as HTMLElement).querySelector('.trip-group-end')?.textContent,
-      ).toBe('120,3 km')
+      ).toBe('2 t')
       expect(screen.getByText('Innsjekk')).toBeInTheDocument()
       // A leg without places, in the cabin group.
       expect(screen.getByText('Ukjent sted → Ukjent sted')).toBeInTheDocument()
@@ -346,7 +434,7 @@ describe('DrivingPage', () => {
       await open(user)
 
       expect(document.querySelector('.trip-group-route')?.textContent).toBe(
-        '08:00 → Lillehammer 10:00 (2 t)',
+        '08:00 → Lillehammer 10:00',
       )
     })
 

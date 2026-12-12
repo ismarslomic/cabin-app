@@ -2,7 +2,7 @@ import { Block, Card, List, ListItem } from 'framework7-react'
 import '@/shared/ui/StatGrid.css'
 import '@/shared/ui/state-card.css'
 import './DrivingSkeleton.css'
-import './visit-row.css'
+import './visit-summary.css'
 
 const wave = 'skeleton-text skeleton-effect-wave'
 

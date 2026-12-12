@@ -7,6 +7,8 @@
 }
 
 .visit-trip-count {
+  /* The text color, not the muted one a Framework7 `after` slot has: the value to read first. */
+  color: var(--f7-text-color);
   font-size: 17px;
   font-weight: 700;
 }

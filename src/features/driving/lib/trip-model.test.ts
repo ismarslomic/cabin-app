@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
   averageComparison,
+  averageDifference,
   driveTone,
   groupRoute,
   groupHeaderLine,
   legRoute,
   placeName,
   visitRowStats,
+  visitState,
   tripCountText,
 } from '@/features/driving/lib/trip-model.ts'
 
@@ -149,6 +151,18 @@ describe('averageComparison', () => {
   })
 })
 
+describe('averageDifference', () => {
+  it('gives the distance from the average with a sign', () => {
+    expect(averageDifference(209, 220)).toBe('−11 min')
+    expect(averageDifference(285, 220)).toBe('+1 t 5 min')
+    expect(averageDifference(220, 220)).toBe('0 min')
+  })
+
+  it('says nothing without an average', () => {
+    expect(averageDifference(209, null)).toBeUndefined()
+  })
+})
+
 describe('visitRowStats', () => {
   it('gives the drives to and from the cabin', () => {
     expect(
@@ -176,5 +190,16 @@ describe('visitRowStats', () => {
       { kind: 'fromCabin', text: '45 min', tone: undefined },
     ])
     expect(visitRowStats({ toCabin: null, fromCabin: null })).toEqual([])
+  })
+})
+
+describe('visitState', () => {
+  it('gives the title and state color of a visit', () => {
+    expect(visitState('COMPLETED')).toEqual({
+      label: 'Tidligere besøk',
+      className: 'state-card-past',
+    })
+    expect(visitState('ONGOING').className).toBe('state-card-current')
+    expect(visitState('UPCOMING')).toEqual({ label: 'Neste besøk', className: 'state-card-next' })
   })
 })

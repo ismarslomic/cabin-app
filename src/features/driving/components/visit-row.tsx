@@ -2,9 +2,11 @@ import { List, ListItem } from 'framework7-react'
 import { LogIn, LogOut, Route, type LucideIcon } from 'lucide-react'
 import type { TripVisit } from '@/features/driving/api/vehicle-trips-api.ts'
 import IconStats from '@/features/driving/components/IconStats.tsx'
+import VisitHeading from '@/features/driving/components/VisitHeading.tsx'
 import {
   tripCountText,
   visitRowStats,
+  visitState,
   type DriveAverages,
   type RowStatKind,
 } from '@/features/driving/lib/trip-model.ts'
@@ -12,14 +14,7 @@ import { formatKmDecimalUnit } from '@/shared/lib/distance.ts'
 import { formatDateRange, todayInOslo } from '@/shared/lib/dates.ts'
 import { instantToOslo } from '@/shared/lib/times.ts'
 import '@/shared/ui/state-card.css'
-import './visit-row.css'
-
-// The card title and status color per state, as on a reservation card in the Kalender tab.
-const STATUS: Record<TripVisit['status'], { label: string; className: string }> = {
-  ONGOING: { label: 'Gjeldende besøk', className: 'state-card-current' },
-  UPCOMING: { label: 'Neste besøk', className: 'state-card-next' },
-  COMPLETED: { label: 'Tidligere besøk', className: 'state-card-past' },
-}
+import './visit-summary.css'
 
 const STAT_ICON: Record<RowStatKind, { icon: LucideIcon; label: string }> = {
   toCabin: { icon: LogIn, label: 'Kjøretid til hytta' },
@@ -33,18 +28,19 @@ const STAT_ICON: Record<RowStatKind, { icon: LucideIcon; label: string }> = {
 // component: Framework7's `List` wants `ListItem` elements as direct children, or it does not draw
 // the list.
 export function renderVisitRow(visit: TripVisit, year: number, averages: DriveAverages) {
-  const status = STATUS[visit.status]
   // The dates come from the instants, in Oslo time: `startDate` is the UTC date.
   const start = instantToOslo(visit.startTime).date
   const end = instantToOslo(visit.endTime).date
   return (
-    <List key={visit.id} strong inset mediaList className={`state-card ${status.className}`}>
+    <List
+      key={visit.id}
+      strong
+      inset
+      mediaList
+      className={`state-card ${visitState(visit.status).className}`}
+    >
       <ListItem link={`/kjoring/${year}/${encodeURIComponent(visit.id)}/`}>
-        <span slot="header" className="state-card-heading">
-          <span className="state-card-dot" aria-hidden="true" />
-          {status.label}
-          <span className="state-card-order">#{visit.reservationOrderInYear}</span>
-        </span>
+        <VisitHeading slot="header" visit={visit} />
         <span slot="title">{formatDateRange(start, end, todayInOslo())}</span>
         <span slot="after" className="visit-summary">
           <span className="visit-trip-count">{tripCountText(visit.totals.tripCount)}</span>

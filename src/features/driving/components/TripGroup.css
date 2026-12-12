@@ -22,8 +22,33 @@
   font-size: 14px;
 }
 
-.trip-group-end {
+/* The title is as big as the other titles of the page (a list item title is 17px), not the 14px
+   the block gives. */
+.trip-group-title {
+  font-size: 17px;
   font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The end of the header: the driving time, and beneath it how far it is from the average. */
+.trip-group-end-column {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.trip-group-end {
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.trip-group-delta {
+  color: var(--cabin-muted);
+  font-size: 13px;
   white-space: nowrap;
 }
 
@@ -34,11 +59,6 @@
 
 .accordion-item-opened .trip-group-chevron {
   transform: rotate(180deg);
-}
-
-/* The duration wraps as a unit: "(4 t 50 min)" is never split over two lines. */
-.trip-group-duration {
-  white-space: nowrap;
 }
 
 /* Let a leg's date and time wrap instead of being cut off next to the distance (a leg across

@@ -10,12 +10,3 @@
   gap: 4px;
   white-space: nowrap;
 }
-
-/* A drive clearly shorter or longer than the average of the year. */
-.icon-stat-faster {
-  color: var(--cabin-success);
-}
-
-.icon-stat-slower {
-  color: var(--cabin-warning);
-}

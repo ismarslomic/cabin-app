@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
+import './drive-tone.css'
 import './IconStats.css'
 
 export interface IconStat {
@@ -16,7 +17,7 @@ export default function IconStats({ stats }: { stats: IconStat[] }) {
   return (
     <span className="icon-stats">
       {stats.map(({ icon: Icon, label, text, tone }) => (
-        <span key={label} className={tone ? `icon-stat icon-stat-${tone}` : 'icon-stat'}>
+        <span key={label} className={tone ? `icon-stat drive-${tone}` : 'icon-stat'}>
           <Icon size={14} aria-label={label} role="img" />
           {text}
         </span>
