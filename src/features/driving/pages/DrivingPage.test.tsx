@@ -1,0 +1,395 @@
+import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { f7 } from 'framework7-react'
+import { StrictMode } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import App from '@/app/App.tsx'
+import { resetVehicleTripsStore } from '@/features/driving/api/vehicle-trips-store.ts'
+import { resetProfileStore } from '@/features/profile/api/profile-store.ts'
+import { notifyReservationsChanged } from '@/features/reservations/index.ts'
+import { currentYearInOslo } from '@/shared/lib/dates.ts'
+import { resetFailureFeedback } from '@/shared/ui/failure-feedback.ts'
+import { reservationList } from '@/test/reservation-list.ts'
+import { leg, vehicleTrips, visit } from '@/test/vehicle-trips.ts'
+
+const thisYear = currentYearInOslo()
+
+type Trips = ReturnType<typeof vehicleTrips>
+
+/** Answers the API calls of the app: a family user, and the trips per year from `trips`. */
+function stubApi(trips: (year: number) => Response | Trips) {
+  const fetchMock = vi.fn((input: RequestInfo | URL) => {
+    const url = typeof input === 'string' ? input : ''
+    if (url === '/api/me') return Promise.resolve(Response.json({ id: 'g1', role: 'FAMILY_USER' }))
+    if (url.startsWith('/api/reservations/vehicle-trips?year=')) {
+      const answer = trips(Number(url.split('=')[1]))
+      return Promise.resolve(answer instanceof Response ? answer : Response.json(answer))
+    }
+    // The Kalender tab is mounted too and loads its month.
+    if (url.startsWith('/api/reservations?'))
+      return Promise.resolve(Response.json(reservationList()))
+    return Promise.resolve(new Response(null, { status: 404 }))
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+async function openDriving() {
+  const user = userEvent.setup()
+  render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+  // jsdom has no CSS transitions, so a Framework7 page transition would never finish.
+  ;(f7.views as unknown as { params: { animate: boolean } }[]).forEach((view) => {
+    view.params.animate = false
+  })
+  const nav = await screen.findByRole('navigation', { name: 'Hovedmeny' })
+  await user.click(await within(nav).findByRole('link', { name: 'Kjøring' }))
+  return user
+}
+
+describe('DrivingPage', () => {
+  afterEach(() => {
+    resetProfileStore()
+    resetVehicleTripsStore()
+    resetFailureFeedback()
+    window.history.replaceState(null, '', '/')
+  })
+
+  it('shows zero totals and a note for a year without trips', async () => {
+    stubApi((year) => vehicleTrips(year))
+    await openDriving()
+
+    expect(await screen.findByText(`Ingen kjøring i ${thisYear}`)).toBeInTheDocument()
+    expect(screen.queryByText('Dette året')).not.toBeInTheDocument()
+    for (const label of [
+      'Besøk',
+      'Bilturer',
+      'Kjørte km',
+      'Kjøretid',
+      'Snitt til hytta',
+      'Snitt hjem',
+    ]) {
+      const card = screen.getAllByText(label, { selector: '.stat-card-label' })[0]
+      expect(card).toBeInTheDocument()
+    }
+    // No visit, no average: a dash instead of a time.
+    expect(screen.getAllByText('–', { selector: '.stat-card-value' })).toHaveLength(2)
+  })
+
+  it('lists the visits with the totals of the year', async () => {
+    const base = visit()
+    stubApi((year) =>
+      vehicleTrips(year, [
+        visit({
+          id: 'v1',
+          status: 'COMPLETED',
+          totals: { ...base.totals, drivingMinutes: 240 },
+          toCabin: { ...base.toCabin!, drivingMinutes: 200 },
+          fromCabin: { ...base.fromCabin!, drivingMinutes: 253 },
+        }),
+      ]),
+    )
+    await openDriving()
+
+    expect(await screen.findByText('240,7 km')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Avstand' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Kjøretid til hytta' }).parentElement).toHaveTextContent(
+      '3 t 20 min',
+    )
+    expect(
+      screen.getByRole('img', { name: 'Kjøretid hjem fra hytta' }).parentElement,
+    ).toHaveTextContent('4 t 13 min')
+    expect(screen.getByText('2 turer')).toBeInTheDocument()
+    // A completed visit has no status icon.
+    expect(screen.getByText('241', { selector: '.stat-card-value' })).toBeInTheDocument()
+    expect(screen.getByText('4 t', { selector: '.stat-card-value' })).toBeInTheDocument()
+    // The averages to and from the cabin of the year (the visit drove 3 t 20 min and 4 t 13 min).
+    const card = (label: string) =>
+      screen.getByText(label, { selector: '.stat-card-label' }).closest('.stat-card')
+    expect(card('Snitt til hytta')).toHaveTextContent('3 t 20 min')
+    expect(card('Snitt hjem')).toHaveTextContent('4 t 13 min')
+  })
+
+  it('shows a dash for the average of a direction that no visit has', async () => {
+    stubApi((year) => vehicleTrips(year, [visit({ toCabin: null })]))
+    await openDriving()
+
+    await screen.findByText('240,7 km')
+    const card = (label: string) =>
+      screen.getByText(label, { selector: '.stat-card-label' }).closest('.stat-card')
+    expect(card('Snitt til hytta')).toHaveTextContent('–')
+    expect(card('Snitt hjem')).toHaveTextContent('2 t')
+  })
+
+  it.each([
+    ['ONGOING', 'Pågår'],
+    ['UPCOMING', 'Kommende'],
+  ] as const)('shows a %s visit with its own icon', async (status, label) => {
+    stubApi((year) => vehicleTrips(year, [visit({ status })]))
+    await openDriving()
+
+    expect(await screen.findByRole('img', { name: label })).toBeInTheDocument()
+  })
+
+  it('steps back a year, loads it, and can step forward again but not past this year', async () => {
+    const fetchMock = stubApi((year) =>
+      vehicleTrips(year, year === thisYear - 1 ? [visit({ id: 'old' })] : []),
+    )
+    const user = await openDriving()
+    await screen.findByText(`Ingen kjøring i ${thisYear}`)
+    expect(screen.getByRole('link', { name: 'Neste år' })).toHaveAttribute('aria-disabled', 'true')
+
+    await user.click(screen.getByRole('link', { name: 'Forrige år' }))
+
+    expect(await screen.findByText('240,7 km')).toBeInTheDocument()
+    expect(
+      screen.getByText(String(thisYear - 1), { selector: '.year-stepper-year' }),
+    ).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/reservations/vehicle-trips?year=${thisYear - 1}`,
+      expect.anything(),
+    )
+    expect(screen.getByRole('link', { name: 'Neste år' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+
+    await user.click(screen.getByRole('link', { name: 'Neste år' }))
+
+    expect(await screen.findByText(`Ingen kjøring i ${thisYear}`)).toBeInTheDocument()
+  })
+
+  it('shows an error with a retry when the trips cannot be loaded', async () => {
+    let fail = true
+    stubApi((year) => (fail ? new Response(null, { status: 500 }) : vehicleTrips(year)))
+    const user = await openDriving()
+
+    expect(await screen.findByText('Kunne ikke hente kjøringen.')).toBeInTheDocument()
+    fail = false
+    // Home is mounted too and shows its own error: take the retry of this page.
+    const page = document.querySelector<HTMLElement>('.page[data-name="driving"]')
+    await user.click(within(page!).getByRole('link', { name: 'Prøv igjen' }))
+
+    expect(await screen.findByText(`Ingen kjøring i ${thisYear}`)).toBeInTheDocument()
+  })
+
+  it('does not show an old failure when coming back to a year that failed', async () => {
+    let failing = true
+    stubApi((year) =>
+      year === thisYear && failing ? new Response(null, { status: 500 }) : vehicleTrips(year),
+    )
+    const user = await openDriving()
+    await screen.findByText('Kunne ikke hente kjøringen.')
+
+    // Step back (loads), then forward to the year that failed: it loads again, no old error.
+    failing = false
+    await user.click(screen.getByRole('link', { name: 'Forrige år' }))
+    await screen.findByText(`Ingen kjøring i ${thisYear - 1}`)
+    await user.click(screen.getByRole('link', { name: 'Neste år' }))
+
+    expect(await screen.findByText(`Ingen kjøring i ${thisYear}`)).toBeInTheDocument()
+    expect(screen.queryByText('Kunne ikke hente kjøringen.')).not.toBeInTheDocument()
+  })
+
+  it('shows a visit that appears after reservations change', async () => {
+    let visits = [visit({ id: 'v1' })]
+    stubApi((year) => vehicleTrips(year, visits))
+    await openDriving()
+    await screen.findByText('2 turer')
+
+    visits = [visit({ id: 'v1' }), visit({ id: 'v2', totals: { ...visit().totals, tripCount: 5 } })]
+    act(() => {
+      notifyReservationsChanged()
+    })
+
+    expect(await screen.findByText('5 turer')).toBeInTheDocument()
+  })
+
+  describe('visit page', () => {
+    const open = async (user: Awaited<ReturnType<typeof openDriving>>) => {
+      await user.click(await screen.findByText(/^240,7 km/))
+      await screen.findByText('Kjøring under besøket')
+    }
+
+    it('shows the groups, with the cabin group collapsed', async () => {
+      stubApi((year) =>
+        vehicleTrips(year, [
+          visit({
+            atCabin: {
+              tripCount: 1,
+              distanceKm: 3.2,
+              drivingMinutes: 6,
+              trips: [
+                leg({ id: 'l2', startCity: null, endCity: null, dataQuality: 'PLACE_MISSING' }),
+              ],
+            },
+            checkIn: { time: '2026-07-10T14:00:00Z', sourceName: 'CHECK_IN_SENSOR' },
+          }),
+        ]),
+      )
+      const user = await openDriving()
+      await open(user)
+
+      const group = (title: string) => screen.getByText(title).closest('.accordion-item')
+      // Every group starts closed; the header says where and when the trip left and arrived, and
+      // how long it took to drive (Oslo time: summer time is UTC + 2).
+      for (const title of ['Til hytta', 'På hytta', 'Hjem fra hytta']) {
+        expect(group(title)).not.toHaveClass('accordion-item-opened')
+      }
+      const subtitle = (title: string) =>
+        (group(title) as HTMLElement).querySelector('.trip-group-route')?.textContent
+      expect(subtitle('Til hytta')).toBe('Oslo 08:00 → Lillehammer 10:00 (2 t)')
+      expect(subtitle('Hjem fra hytta')).toBe('Lillehammer 12:00 → Oslo 14:00 (2 t)')
+      // The cabin group has no cities or times: the distance under the title, the trips at the end.
+      expect(subtitle('På hytta')).toBe('3,2 km')
+      expect((group('På hytta') as HTMLElement).querySelector('.trip-group-end')?.textContent).toBe(
+        '1 tur',
+      )
+      expect(
+        (group('Til hytta') as HTMLElement).querySelector('.trip-group-end')?.textContent,
+      ).toBe('120,3 km')
+      expect(screen.getByText('Innsjekk')).toBeInTheDocument()
+      // A leg without places, in the cabin group.
+      expect(screen.getByText('Ukjent sted → Ukjent sted')).toBeInTheDocument()
+      // Times are Oslo time (summer time: UTC + 2), the stop is named and timed.
+      expect(screen.getAllByText('fre 10. juli 08:00–10:00').length).toBeGreaterThan(0)
+      expect(screen.getByText('Hamar, 20 min')).toBeInTheDocument()
+      expect(screen.getAllByText('60,2 km/t').length).toBeGreaterThan(0)
+      // The summary card of the visit and every leg show their figures with an icon each.
+      const summary = (
+        document.querySelector('.page[data-name="driving-visit"] .list') as HTMLElement
+      ).querySelector('.icon-stats') as HTMLElement
+      for (const [name, text] of [
+        ['Avstand', '240,7 km'],
+        ['Kjøretid', '4 t'],
+        ['Snittfart', '60,2 km/t'],
+      ]) {
+        expect(within(summary).getByRole('img', { name })).toBeInTheDocument()
+        expect(summary).toHaveTextContent(text)
+      }
+      expect(screen.getAllByRole('img', { name: 'Snittfart' }).length).toBeGreaterThan(1)
+      expect(screen.getAllByRole('img', { name: 'Kjøretid' }).length).toBeGreaterThan(1)
+    })
+
+    it('leaves out a group the visit does not have', async () => {
+      stubApi((year) => vehicleTrips(year, [visit({ toCabin: null })]))
+      const user = await openDriving()
+      await open(user)
+
+      expect(screen.queryByText('Til hytta')).not.toBeInTheDocument()
+      expect(screen.queryByText('På hytta')).not.toBeInTheDocument()
+      expect(screen.getByText('Hjem fra hytta')).toBeInTheDocument()
+    })
+
+    it('writes only the time for a city that is missing in a group header', async () => {
+      stubApi((year) =>
+        vehicleTrips(year, [
+          visit({
+            toCabin: { ...visit().toCabin!, startCity: null },
+          }),
+        ]),
+      )
+      const user = await openDriving()
+      await open(user)
+
+      expect(document.querySelector('.trip-group-route')?.textContent).toBe(
+        '08:00 → Lillehammer 10:00 (2 t)',
+      )
+    })
+
+    it('says so when the visit is gone', async () => {
+      stubApi((year) => vehicleTrips(year, [visit()]))
+      await openDriving()
+      await screen.findByText('2 turer')
+
+      await act(async () => {
+        f7.views.get('#view-driving').router.navigate(`/kjoring/${thisYear}/gone/`)
+        await Promise.resolve()
+      })
+
+      expect(await screen.findByText('Fant ikke besøket')).toBeInTheDocument()
+    })
+
+    it('opens a visit whose id needs URL encoding', async () => {
+      stubApi((year) => vehicleTrips(year, [visit({ id: '_ab/c d' })]))
+      const user = await openDriving()
+
+      await open(user)
+
+      expect(screen.getByText('Til hytta')).toBeInTheDocument()
+      expect(screen.queryByText('Fant ikke besøket')).not.toBeInTheDocument()
+    })
+
+    it('names a stop without a city', async () => {
+      stubApi((year) =>
+        vehicleTrips(year, [visit({ toCabin: { ...visit().toCabin!, stops: [{ minutes: 75 }] } })]),
+      )
+      const user = await openDriving()
+      await open(user)
+
+      expect(screen.getByText('Ukjent sted, 1 t 15 min')).toBeInTheDocument()
+    })
+
+    it('says so for a year that is not four digits, without asking the API', async () => {
+      const fetchMock = stubApi((year) => vehicleTrips(year, [visit()]))
+      await openDriving()
+      await screen.findByText('2 turer')
+      fetchMock.mockClear()
+
+      await act(async () => {
+        f7.views.get('#view-driving').router.navigate('/kjoring/99999/v1/')
+        await Promise.resolve()
+      })
+
+      expect(await screen.findByText('Fant ikke besøket')).toBeInTheDocument()
+      expect(fetchMock).not.toHaveBeenCalledWith(
+        expect.stringContaining('vehicle-trips'),
+        expect.anything(),
+      )
+    })
+
+    it('shows the skeleton while the visit loads', async () => {
+      stubApi((year) => vehicleTrips(year, [visit()]))
+      await openDriving()
+      await screen.findByText('2 turer')
+      // Never answers: the page waits.
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => new Promise<Response>(() => undefined)),
+      )
+      resetVehicleTripsStore()
+
+      await act(async () => {
+        f7.views.get('#view-driving').router.navigate(`/kjoring/${thisYear}/v1/`)
+        await Promise.resolve()
+      })
+
+      // The list page is mounted too and shows a skeleton of its own: look at the visit page.
+      const page = await vi.waitFor(() => {
+        const found = document.querySelector<HTMLElement>('.page[data-name="driving-visit"]')
+        if (!found) throw new Error('The visit page is not there yet')
+        return found
+      })
+      expect(await within(page).findByRole('status')).toHaveTextContent('Laster')
+      expect(within(page).queryByText('Fant ikke besøket')).not.toBeInTheDocument()
+    })
+
+    it('shows an error with a retry when the trips cannot be loaded', async () => {
+      stubApi((year) => vehicleTrips(year, [visit()]))
+      await openDriving()
+      await screen.findByText('2 turer')
+      stubApi(() => new Response(null, { status: 500 }))
+      resetVehicleTripsStore()
+
+      await act(async () => {
+        f7.views.get('#view-driving').router.navigate(`/kjoring/${thisYear}/v1/`)
+        await Promise.resolve()
+      })
+
+      expect(await screen.findAllByText('Kunne ikke hente kjøringen.')).not.toHaveLength(0)
+    })
+  })
+})

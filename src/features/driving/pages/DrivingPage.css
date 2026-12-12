@@ -1,0 +1,12 @@
+/* The page has no navbar, which would have kept the content below the status bar (notch) of an
+   installed app: add that space here. */
+.page[data-name='driving'] {
+  --f7-page-content-extra-padding-top: var(--f7-safe-area-top, 0px);
+}
+
+/* Three stat cards per row: a long time such as "188 t 57 min" must stay on one line, so the
+   values are smaller than on Home and shrink with the screen (a card is about a third of it). */
+.page[data-name='driving'] .stat-card-value {
+  font-size: min(17px, 3.8vw);
+  white-space: nowrap;
+}

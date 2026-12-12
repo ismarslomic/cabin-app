@@ -31,7 +31,10 @@ interface ModalNavbarProps {
   onClose?: () => void
   /** The X waits (for example while something is being sent). */
   closeDisabled?: boolean
-  /** The check at the top right; none gives a navbar with only the X. */
+  /**
+   * The check at the top right; none gives a navbar with only the X (or, for a pushed page with
+   * `leading="back"`, only the back link).
+   */
   confirm?: ModalConfirm
 }
 
@@ -75,21 +78,24 @@ export default function ModalNavbar({
         </NavLeft>
       )}
       {title && <NavTitle>{title}</NavTitle>}
-      <NavRight>
-        {confirm && (
-          <Link
-            iconOnly
-            popupClose={!!confirm.closesPopup && !confirmDisabled}
-            aria-label={confirm.label}
-            aria-busy={confirm.busy}
-            aria-disabled={confirmDisabled}
-            className={confirmDisabled ? 'modal-confirm disabled' : 'modal-confirm'}
-            onClick={confirmDisabled ? undefined : confirm.onClick}
-          >
-            {confirm.busy ? <Preloader size={18} /> : <Check size={24} aria-hidden="true" />}
-          </Link>
-        )}
-      </NavRight>
+      {/* An empty NavRight is drawn as an empty glass bubble: a pushed page without a check has none. */}
+      {(confirm || leading === 'close') && (
+        <NavRight>
+          {confirm && (
+            <Link
+              iconOnly
+              popupClose={!!confirm.closesPopup && !confirmDisabled}
+              aria-label={confirm.label}
+              aria-busy={confirm.busy}
+              aria-disabled={confirmDisabled}
+              className={confirmDisabled ? 'modal-confirm disabled' : 'modal-confirm'}
+              onClick={confirmDisabled ? undefined : confirm.onClick}
+            >
+              {confirm.busy ? <Preloader size={18} /> : <Check size={24} aria-hidden="true" />}
+            </Link>
+          )}
+        </NavRight>
+      )}
     </Navbar>
   )
 }

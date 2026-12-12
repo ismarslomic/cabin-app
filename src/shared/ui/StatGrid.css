@@ -1,8 +1,8 @@
-.year-stats {
+.stat-grid {
   padding: 0;
 }
 
-.year-stat.card {
+.stat-card.card {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -12,12 +12,12 @@
   color: var(--f7-theme-color);
 }
 
-.year-stat-value {
+.stat-card-value {
   color: var(--f7-text-color);
   font-size: 22px;
 }
 
-.year-stat-label {
+.stat-card-label {
   color: var(--cabin-muted);
   font-size: 13px;
 }

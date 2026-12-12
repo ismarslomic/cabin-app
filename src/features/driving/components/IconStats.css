@@ -1,0 +1,12 @@
+.icon-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+
+.icon-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}

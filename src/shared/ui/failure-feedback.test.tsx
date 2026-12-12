@@ -77,6 +77,15 @@ describe('handleCommonFailure', () => {
     expect(await screen.findByText(NETWORK_TEXT)).toBeInTheDocument()
   })
 
+  it('shows one network toast for several failures at once', async () => {
+    await startApp()
+
+    handleCommonFailure({ kind: 'network' }, { networkToast: true })
+    handleCommonFailure({ kind: 'network' }, { networkToast: true })
+
+    expect(await screen.findAllByText(NETWORK_TEXT)).toHaveLength(1)
+  })
+
   it('leaves a network failure to the caller by default', () => {
     expect(handleCommonFailure({ kind: 'network' })).toBe(false)
   })

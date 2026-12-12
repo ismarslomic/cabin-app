@@ -23,6 +23,7 @@ Group by feature, not by technical layer. Full rules in `README.md` ("Folder str
 - **Before writing a helper, look in `src/shared/lib/`** (`ls`, grep; the README "Folder structure" chapter lists what is there) and reuse or extend the file for that topic (dates, times, numbers, distance, http, API errors) instead of adding a near-duplicate or a generic function inside a feature folder. A new shared helper gets a test next to it and a JSDoc `@example`.
 - Features never import another feature's internals, and never import from `app/`.
 - Use the `@/` alias for `src/`, not `../../..`.
+- **Format with built-ins, not hacks.** Numbers, units and percentages go through `Intl.NumberFormat('nb-NO', ...)` (`useGrouping: 'always'` where four-digit numbers must be grouped, `style: 'unit'`, fraction digits), dates through `date-fns`. No regex, `toFixed`/`split` or manual separators for formatting. Check MDN or the existing `shared/lib` helper before writing any formatting code.
 - **Coverage rules** (`codecov.yml`): a PR may lower total coverage by at most 2 points, and the lines it changes must be covered at least 80%. Write tests with the code, run `pnpm test:coverage` before committing and check the changed files in the report; if a changed file is under 80%, add tests before asking to commit.
 - Tests sit next to the code (`Foo.test.tsx`). Import `describe`/`it`/`expect` from `vitest` (no globals). Query by role/label, use `userEvent`, not `fireEvent`. Write or update a test with every feature change.
 

@@ -14,6 +14,7 @@ import { loadProfile, resetProfileStore } from '@/features/profile/api/profile-s
 import { reloadForLogin } from '@/shared/lib/http.ts'
 import { resetFailureFeedback } from '@/shared/ui/failure-feedback.ts'
 import { reservationList } from '@/test/reservation-list.ts'
+import { vehicleTripsResponse } from '@/test/vehicle-trips.ts'
 
 vi.mock('@/shared/lib/http.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/http.ts')>()),
@@ -72,6 +73,9 @@ function stubApi(
       if (url === '/api/stats') return Promise.resolve(Response.json({ ...empty, ...live }))
       if (url === '/api/stats/current-year') return Promise.resolve(Response.json(yearStats))
       if (url === '/api/me') return Promise.resolve(Response.json({ id: 'g1', role }))
+      // The Kjøring tab is mounted for a family user and loads its trips.
+      const trips = vehicleTripsResponse(url)
+      if (trips) return Promise.resolve(trips)
       // The Kalender tab is mounted too and loads its month.
       if (url.startsWith('/api/reservations?'))
         return Promise.resolve(Response.json(reservationList()))
@@ -288,19 +292,19 @@ describe('HomePage', () => {
     renderApp()
     await loaded()
 
-    expect(await screen.findByText('Dette året')).toBeInTheDocument()
-    const visits = screen
-      .getByText('Besøk', { selector: '.year-stat-label' })
+    expect(await within(homePage()).findByText('Dette året')).toBeInTheDocument()
+    const visits = within(homePage())
+      .getByText('Besøk', { selector: '.stat-card-label' })
       .closest('.card') as HTMLElement
     expect(within(visits).getByText('8')).toBeInTheDocument()
-    const nights = screen
-      .getByText('Netter', { selector: '.year-stat-label' })
+    const nights = within(homePage())
+      .getByText('Netter', { selector: '.stat-card-label' })
       .closest('.card') as HTMLElement
     expect(within(nights).getByText('32')).toBeInTheDocument()
-    const km = screen
-      .getByText('Kjørte km', { selector: '.year-stat-label' })
+    const km = within(homePage())
+      .getByText('Kjørte km', { selector: '.stat-card-label' })
       .closest('.card') as HTMLElement
-    expect(km.querySelector('.year-stat-value')?.textContent).toBe('1\u202f240')
+    expect(km.querySelector('.stat-card-value')?.textContent).toBe('1\u00a0240')
   })
 
   it('shows 0 when there is no driving distance', async () => {
@@ -308,9 +312,9 @@ describe('HomePage', () => {
     renderApp()
     await loaded()
 
-    const km = (await screen.findByText('Kjørte km', { selector: '.year-stat-label' })).closest(
-      '.card',
-    ) as HTMLElement
+    const km = (
+      await within(homePage()).findByText('Kjørte km', { selector: '.stat-card-label' })
+    ).closest('.card') as HTMLElement
     expect(within(km).getByText('0')).toBeInTheDocument()
   })
 
@@ -378,7 +382,9 @@ describe('HomePage', () => {
     await loaded()
     const visits = () =>
       within(
-        screen.getByText('Besøk', { selector: '.year-stat-label' }).closest('.card') as HTMLElement,
+        within(homePage())
+          .getByText('Besøk', { selector: '.stat-card-label' })
+          .closest('.card') as HTMLElement,
       )
     expect(visits().getByText('8')).toBeInTheDocument()
 
@@ -447,6 +453,8 @@ describe('HomePage', () => {
         'fetch',
         vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
           const url = typeof input === 'string' ? input : ''
+          const trips = vehicleTripsResponse(url)
+          if (trips) return Promise.resolve(trips)
           const match = /^\/api\/reservations\/([^/?]+)(\?.*)?$/.exec(url)
           if (url === '/api/stats') return Promise.resolve(Response.json({ ...empty, ...live }))
           if (url === '/api/stats/current-year') return Promise.resolve(Response.json(year))
@@ -467,7 +475,7 @@ describe('HomePage', () => {
       vi
         .mocked(fetch)
         .mock.calls.map((call) => call[0] as string)
-        .filter((url) => url.startsWith('/api/reservations/'))
+        .filter((url) => url.startsWith('/api/reservations/') && !url.includes('/vehicle-trips'))
 
     const statsCalls = () =>
       vi.mocked(fetch).mock.calls.filter((call) => call[0] === '/api/stats').length

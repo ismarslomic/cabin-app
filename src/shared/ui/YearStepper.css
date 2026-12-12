@@ -1,0 +1,12 @@
+.year-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+}
+
+.year-stepper-year {
+  min-width: 4ch;
+  text-align: center;
+  font-size: 22px;
+}

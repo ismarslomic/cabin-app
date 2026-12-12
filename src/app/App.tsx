@@ -2,16 +2,21 @@ import { useState } from 'react'
 import { App as F7App, Link, Toolbar, ToolbarPane, View, Views } from 'framework7-react'
 import '@/app/f7-setup.ts'
 import { f7params } from '@/app/f7-params.ts'
-import { tabForPath, tabs } from '@/app/tabs.ts'
+import { tabForPath, tabsFor } from '@/app/tabs.ts'
 import type { TabDefinition } from '@/app/tabs.ts'
 import UpdatePrompt from '@/app/UpdatePrompt.tsx'
+import { useProfile } from '@/features/profile/index.ts'
 
 // Framework7 passes extra attributes through to the DOM, but ToolbarProps does not type them.
 const navigationLandmark = { role: 'navigation', 'aria-label': 'Hovedmeny' }
 
 export default function App() {
   // React owns the active tab: Framework7 toggles the class itself, but React re-renders would overwrite it.
-  const [activeId, setActiveId] = useState(() => tabForPath(window.location.pathname).id)
+  // The tabs follow the role: until the profile is known there is no tab the API may refuse. A
+  // reload on such a tab therefore opens Home.
+  const profile = useProfile()
+  const tabs = tabsFor(profile.status === 'ready' ? profile.profile.role : undefined)
+  const [activeId, setActiveId] = useState(() => tabForPath(window.location.pathname, tabs).id)
 
   const [activeInitialId] = useState(activeId)
 

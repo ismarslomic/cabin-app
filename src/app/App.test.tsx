@@ -3,15 +3,39 @@ import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '@/app/App.tsx'
+import { resetVehicleTripsStore } from '@/features/driving/api/vehicle-trips-store.ts'
+import { resetProfileStore } from '@/features/profile/api/profile-store.ts'
 import { notifyReservationsChanged } from '@/features/reservations/index.ts'
 import { reservationList } from '@/test/reservation-list.ts'
+import { vehicleTripsResponse } from '@/test/vehicle-trips.ts'
 
 // The tab links in the bottom toolbar (other links, e.g. segmented buttons, can share their names).
 const tabLink = async (name: string) =>
   within(await screen.findByRole('navigation', { name: 'Hovedmeny' })).getByRole('link', { name })
 
+/** Answers `/api/me` with a role (or never, to keep the profile loading) and the trips with none. */
+function stubUser(role: 'ADMIN' | 'FAMILY_USER' | 'GUEST_USER' | 'pending') {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : ''
+      if (url === '/api/me')
+        return role === 'pending'
+          ? new Promise<Response>(() => undefined)
+          : Promise.resolve(Response.json({ id: 'g1', role }))
+      const trips = vehicleTripsResponse(url)
+      if (trips) return Promise.resolve(trips)
+      if (url.startsWith('/api/reservations?'))
+        return Promise.resolve(Response.json(reservationList()))
+      return Promise.reject(new TypeError('Failed to fetch'))
+    }),
+  )
+}
+
 describe('App', () => {
   afterEach(() => {
+    resetProfileStore()
+    resetVehicleTripsStore()
     window.history.replaceState(null, '', '/')
   })
 
@@ -26,7 +50,8 @@ describe('App', () => {
     expect(await screen.findByText('Slomic smarthytte')).toBeInTheDocument()
   })
 
-  it('has a bottom tab bar with the four main views', async () => {
+  it('has a bottom tab bar with the four main views for a family user', async () => {
+    stubUser('FAMILY_USER')
     render(
       <StrictMode>
         <App />
@@ -35,8 +60,69 @@ describe('App', () => {
 
     const nav = await screen.findByRole('navigation', { name: 'Hovedmeny' })
     for (const name of ['Hjem', 'Kalender', 'Statistikk', 'Kjøring']) {
-      expect(within(nav).getByRole('link', { name })).toBeInTheDocument()
+      expect(await within(nav).findByRole('link', { name })).toBeInTheDocument()
     }
+  })
+
+  it('has no Kjøring tab for a guest user', async () => {
+    stubUser('GUEST_USER')
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    )
+
+    const nav = await screen.findByRole('navigation', { name: 'Hovedmeny' })
+    await vi.waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith('/api/me', expect.anything())
+    })
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Hjem', 'Kalender', 'Statistikk'])
+  })
+
+  it('has no Kjøring tab while the profile loads, and asks nothing of the trips API', async () => {
+    stubUser('pending')
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    )
+
+    const nav = await screen.findByRole('navigation', { name: 'Hovedmeny' })
+    expect(within(nav).queryByRole('link', { name: 'Kjøring' })).not.toBeInTheDocument()
+    expect(fetch).not.toHaveBeenCalledWith(
+      expect.stringContaining('vehicle-trips'),
+      expect.anything(),
+    )
+  })
+
+  it('has no Kjøring tab when the profile cannot be loaded', async () => {
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    )
+
+    const nav = await screen.findByRole('navigation', { name: 'Hovedmeny' })
+    await vi.waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith('/api/me', expect.anything())
+    })
+    expect(within(nav).queryByRole('link', { name: 'Kjøring' })).not.toBeInTheDocument()
+  })
+
+  it('opens Home when the URL is a tab that the role does not get', async () => {
+    stubUser('GUEST_USER')
+    window.history.replaceState(null, '', '/kjoring/')
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    )
+
+    expect(await tabLink('Hjem')).toHaveClass('tab-link-active')
   })
 
   it('switches view when a tab is pressed', async () => {
@@ -81,6 +167,7 @@ describe('App', () => {
   })
 
   it('puts the selected tab path in the URL', async () => {
+    stubUser('FAMILY_USER')
     const user = userEvent.setup()
     render(
       <StrictMode>
@@ -88,7 +175,8 @@ describe('App', () => {
       </StrictMode>,
     )
 
-    await user.click(await tabLink('Kjøring'))
+    const nav = await screen.findByRole('navigation', { name: 'Hovedmeny' })
+    await user.click(await within(nav).findByRole('link', { name: 'Kjøring' }))
 
     expect(window.location.pathname).toBe('/kjoring/')
   })
