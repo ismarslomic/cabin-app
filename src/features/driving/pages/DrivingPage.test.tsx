@@ -283,6 +283,33 @@ describe('DrivingPage', () => {
       expect(group('Hjem fra hytta')).toHaveTextContent('Mot snittet5 min raskere')
     })
 
+    it('labels the trips of a group with their number instead of a row', async () => {
+      stubApi((year) => vehicleTrips(year, [visit()]))
+      const user = await openDriving()
+      await open(user)
+
+      const group = screen.getByText('Til hytta').closest('.accordion-item') as HTMLElement
+      expect(group.querySelector('.trip-group-legs-label')).toHaveTextContent('1 tur')
+      expect(within(group).queryByText('Turer')).not.toBeInTheDocument()
+    })
+
+    it('lists the distance in a journey group, but not in the cabin group that shows it in its header', async () => {
+      stubApi((year) =>
+        vehicleTrips(year, [
+          visit({
+            atCabin: { tripCount: 1, distanceKm: 3.2, drivingMinutes: 6, trips: [leg()] },
+          }),
+        ]),
+      )
+      const user = await openDriving()
+      await open(user)
+
+      const group = (title: string) => screen.getByText(title).closest('.accordion-item')
+      expect(within(group('Til hytta') as HTMLElement).getByText('Distanse')).toBeInTheDocument()
+      expect(within(group('På hytta') as HTMLElement).queryByText('Distanse')).toBeNull()
+      expect(group('På hytta')).toHaveTextContent('3,2 km')
+    })
+
     it('puts the direction icon of the list before the titles of the journeys only', async () => {
       stubApi((year) =>
         vehicleTrips(year, [

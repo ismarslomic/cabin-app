@@ -107,13 +107,15 @@ export default function TripGroup({
           </AccordionToggle>
           <AccordionContent>
             <List dividersIos>
-              <ListItem title="Distanse" after={formatKmDecimalUnit(group.distanceKm)} />
+              {/* The cabin group has its distance in the header already. */}
+              {journey && (
+                <ListItem title="Distanse" after={formatKmDecimalUnit(group.distanceKm)} />
+              )}
               <ListItem title="Kjøretid" after={formatDuration(group.drivingMinutes)} />
               {comparison && <ListItem title="Mot snittet" after={comparison} />}
               {group.averageSpeedKmh !== undefined && (
                 <ListItem title="Snittfart" after={formatSpeedKmh(group.averageSpeedKmh)} />
               )}
-              <ListItem title="Turer" after={tripCountText(group.tripCount)} />
               {group.stops?.map((stop, index) => (
                 <ListItem
                   key={index}
@@ -122,6 +124,7 @@ export default function TripGroup({
                 />
               ))}
             </List>
+            <div className="trip-group-legs-label">{tripCountText(group.tripCount)}</div>
             <List mediaList dividersIos className="trip-group-legs">
               {group.trips.map((leg) => (
                 <ListItem

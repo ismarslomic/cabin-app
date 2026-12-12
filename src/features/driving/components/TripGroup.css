@@ -62,7 +62,26 @@
 }
 
 /* Let a leg's date and time wrap instead of being cut off next to the distance (a leg across
-   midnight has two dates). */
+   midnight has two dates). The trips are the detail of the group: a step smaller and lighter than
+   the titles above. */
 .trip-group-legs {
   --f7-list-item-title-white-space: normal;
+  --f7-list-item-title-font-size: 15px;
+  --f7-list-media-item-title-font-weight: 500;
+  --f7-list-item-after-font-size: 15px;
+  /* The route and the figures are secondary text, like the route line of a group header. */
+  --f7-list-item-text-font-size: 14px;
+  --f7-list-item-text-text-color: var(--cabin-muted);
+  --f7-list-item-footer-font-size: 13px;
+}
+
+/* The label above the trips of a group ("4 TURER"): the heading of the list under it, in the style of
+   the card heading, with the number of trips it holds. */
+.trip-group-legs-label {
+  padding: 12px 16px 0;
+  color: var(--cabin-muted);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
