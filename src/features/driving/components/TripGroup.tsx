@@ -10,6 +10,7 @@ import {
 import { ChevronDown, Clock, Gauge } from 'lucide-react'
 import type { TripLeg } from '@/features/driving/api/vehicle-trips-api.ts'
 import {
+  averageComparison,
   groupHeaderLine,
   legRoute,
   placeName,
@@ -46,14 +47,17 @@ interface TripGroupProps {
    * Kjøring list.
    */
   kind: 'journey' | 'local'
+  /** The average driving time of the year in this direction, for the comparison of a journey. */
+  averageMinutes?: number | null
 }
 
 // One part of a visit (to the cabin, at the cabin, home): a header with the route, the times and the
 // distance that opens to the numbers, the stops and every leg.
-export default function TripGroup({ title, group, opened, kind }: TripGroupProps) {
+export default function TripGroup({ title, group, opened, kind, averageMinutes }: TripGroupProps) {
   const today = todayInOslo()
   const journey = kind === 'journey'
   const subtitle = journey ? groupHeaderLine(group) : undefined
+  const comparison = journey ? averageComparison(group.drivingMinutes, averageMinutes) : undefined
   return (
     <Block strong inset className="trip-group">
       <Accordion>
@@ -87,6 +91,7 @@ export default function TripGroup({ title, group, opened, kind }: TripGroupProps
             <List dividersIos>
               <ListItem title="Distanse" after={formatKmDecimalUnit(group.distanceKm)} />
               <ListItem title="Kjøretid" after={formatDuration(group.drivingMinutes)} />
+              {comparison && <ListItem title="Mot snittet" after={comparison} />}
               {group.averageSpeedKmh !== undefined && (
                 <ListItem title="Snittfart" after={formatSpeedKmh(group.averageSpeedKmh)} />
               )}

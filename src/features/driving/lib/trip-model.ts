@@ -87,25 +87,94 @@ export function groupHeaderLine(group: {
   }
 }
 
-export type RowStatKind = 'toCabin' | 'fromCabin'
+export type DriveTone = 'faster' | 'slower'
+
+// How many minutes a drive must be away from the average of the year to be marked. Minutes, not a
+// share of the average: a driver feels the time saved or lost, and every drive goes to the same
+// cabin, so they are about equally long. Below it the difference is traffic, and the API's average
+// is in whole minutes.
+const TONE_MINUTES = 10
 
 /**
- * The driving time to the cabin and from it on a visit row. A group the visit does not have is
- * left out. The distance is not here: the row shows it beside the trip count.
+ * Whether a drive is clearly shorter (`faster`) or longer (`slower`) than the average of the year:
+ * 10 minutes or more away from it. Otherwise, or without an average, `undefined`.
  *
  * @example
- * visitRowStats({ toCabin: { drivingMinutes: 200 }, fromCabin: null })
- * // [{ kind: 'toCabin', text: '3 t 20 min' }]
+ * driveTone(200, 220) // 'faster'
+ * driveTone(231, 220) // 'slower'
+ * driveTone(215, 220) // undefined
+ * driveTone(200, null) // undefined
  */
-export function visitRowStats(visit: {
-  toCabin?: { drivingMinutes: number } | null
-  fromCabin?: { drivingMinutes: number } | null
-}): { kind: RowStatKind; text: string }[] {
-  const stats: { kind: RowStatKind; text: string }[] = []
-  if (visit.toCabin)
-    stats.push({ kind: 'toCabin', text: formatDuration(visit.toCabin.drivingMinutes) })
+export function driveTone(
+  minutes: number,
+  average: number | null | undefined,
+): DriveTone | undefined {
+  if (average == null) return undefined
+  // Rounded like the comparison text, so a drive is colored exactly when the text says 10 minutes or more.
+  const difference = Math.round(minutes) - average
+  if (Math.abs(difference) < TONE_MINUTES) return undefined
+  return difference < 0 ? 'faster' : 'slower'
+}
+
+/**
+ * How a drive compares with the average of the year, in words: "12 min raskere", "1 t 5 min
+ * tregere", "Som snittet" (the same minute). `undefined` when there is no average.
+ *
+ * @example
+ * averageComparison(208, 220) // '12 min raskere'
+ * averageComparison(285, 220) // '1 t 5 min tregere'
+ * averageComparison(220, 220) // 'Som snittet'
+ */
+export function averageComparison(
+  minutes: number,
+  average: number | null | undefined,
+): string | undefined {
+  if (average == null) return undefined
+  const difference = Math.round(minutes) - average
+  if (difference === 0) return 'Som snittet'
+  return `${formatDuration(Math.abs(difference))} ${difference < 0 ? 'raskere' : 'tregere'}`
+}
+
+export type RowStatKind = 'toCabin' | 'fromCabin'
+
+/** The averages of the year to and from the cabin, in whole minutes (`null`: no visit has one). */
+export interface DriveAverages {
+  toCabin?: number | null
+  fromCabin?: number | null
+}
+
+/**
+ * The driving time to the cabin and from it on a visit row, each with its `tone` against the
+ * averages of the year (`driveTone`). A group the visit does not have is left out. The distance is
+ * not here: the row shows it beside the trip count.
+ *
+ * @example
+ * visitRowStats({ toCabin: { drivingMinutes: 200 }, fromCabin: null }, { toCabin: 230 })
+ * // [{ kind: 'toCabin', text: '3 t 20 min', tone: 'faster' }]
+ */
+export function visitRowStats(
+  visit: {
+    toCabin?: { drivingMinutes: number } | null
+    fromCabin?: { drivingMinutes: number } | null
+  },
+  averages: DriveAverages = {},
+): { kind: RowStatKind; text: string; tone?: DriveTone }[] {
+  const stats: { kind: RowStatKind; text: string; tone?: DriveTone }[] = []
+  if (visit.toCabin) {
+    const { drivingMinutes } = visit.toCabin
+    stats.push({
+      kind: 'toCabin',
+      text: formatDuration(drivingMinutes),
+      tone: driveTone(drivingMinutes, averages.toCabin),
+    })
+  }
   if (visit.fromCabin) {
-    stats.push({ kind: 'fromCabin', text: formatDuration(visit.fromCabin.drivingMinutes) })
+    const { drivingMinutes } = visit.fromCabin
+    stats.push({
+      kind: 'fromCabin',
+      text: formatDuration(drivingMinutes),
+      tone: driveTone(drivingMinutes, averages.fromCabin),
+    })
   }
   return stats
 }

@@ -65,7 +65,12 @@ export default function DrivingPage() {
               <p>Ingen kjøring i {year}</p>
             </Block>
           ) : (
-            state.trips.visits.map((visit) => renderVisitRow(visit, year))
+            state.trips.visits.map((visit) =>
+              renderVisitRow(visit, year, {
+                toCabin: state.trips.summary.avgToCabinMinutes,
+                fromCabin: state.trips.summary.avgFromCabinMinutes,
+              }),
+            )
           )}
         </>
       )}

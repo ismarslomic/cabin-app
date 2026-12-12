@@ -113,6 +113,33 @@ describe('DrivingPage', () => {
     expect(card('Snitt hjem')).toHaveTextContent('4 t 13 min')
   })
 
+  it('colors a drive clearly shorter or longer than the average of the year', async () => {
+    const base = visit()
+    const drive = (minutes: number) => ({ ...base.toCabin!, drivingMinutes: minutes })
+    // To the cabin: 120, 200 and 160 minutes, average 160. Home: all 120, so none stands out.
+    stubApi((year) =>
+      vehicleTrips(year, [
+        visit({ id: 'a', toCabin: drive(120) }),
+        visit({ id: 'b', toCabin: drive(200) }),
+        visit({ id: 'c', toCabin: drive(160) }),
+      ]),
+    )
+    await openDriving()
+
+    const stat = (text: string) =>
+      screen
+        .getAllByRole('img', { name: 'Kjøretid til hytta' })
+        .map((icon) => icon.parentElement as HTMLElement)
+        .find((element) => element.textContent === text)
+    await screen.findAllByText('240,7 km')
+    expect(stat('2 t')).toHaveClass('icon-stat-faster')
+    expect(stat('3 t 20 min')).toHaveClass('icon-stat-slower')
+    expect(stat('2 t 40 min')?.className).toBe('icon-stat')
+    for (const icon of screen.getAllByRole('img', { name: 'Kjøretid hjem fra hytta' })) {
+      expect(icon.parentElement?.className).toBe('icon-stat')
+    }
+  })
+
   it('shows a dash for the average of a direction that no visit has', async () => {
     stubApi((year) => vehicleTrips(year, [visit({ toCabin: null })]))
     await openDriving()
@@ -219,6 +246,23 @@ describe('DrivingPage', () => {
       await user.click(await screen.findByText(/^240,7 km/))
       await screen.findByText('Kjøring under besøket')
     }
+
+    it('compares each journey with the average of the year', async () => {
+      // To the cabin 120 minutes against an average of 132; no average home, so no comparison there.
+      stubApi((year) =>
+        vehicleTrips(year, [visit()], {
+          ...vehicleTrips(year, [visit()]).summary,
+          avgToCabinMinutes: 132,
+          avgFromCabinMinutes: null,
+        }),
+      )
+      const user = await openDriving()
+      await open(user)
+
+      const group = (title: string) => screen.getByText(title).closest('.accordion-item')
+      expect(group('Til hytta')).toHaveTextContent('Mot snittet12 min raskere')
+      expect(group('Hjem fra hytta')).not.toHaveTextContent('Mot snittet')
+    })
 
     it('shows the groups, with the cabin group collapsed', async () => {
       stubApi((year) =>

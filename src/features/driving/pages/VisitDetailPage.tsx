@@ -30,6 +30,8 @@ function VisitDetail({ year, id }: { year: number; id: string }) {
   const { state, reload } = useVehicleTrips(year)
   const visit =
     state.status === 'ready' ? state.trips.visits.find((item) => item.id === id) : undefined
+  // `visit` is only found in a ready answer, so the summary is there whenever a visit is shown.
+  const summary = state.status === 'ready' ? state.trips.summary : undefined
   const today = todayInOslo()
 
   return (
@@ -74,7 +76,13 @@ function VisitDetail({ year, id }: { year: number; id: string }) {
           </List>
           <CheckInOutSection checkIn={visit.checkIn} checkOut={visit.checkOut} today={today} />
           {visit.toCabin && (
-            <TripGroup title="Til hytta" group={visit.toCabin} opened={false} kind="journey" />
+            <TripGroup
+              title="Til hytta"
+              group={visit.toCabin}
+              opened={false}
+              kind="journey"
+              averageMinutes={summary?.avgToCabinMinutes}
+            />
           )}
           {visit.atCabin && (
             <TripGroup title="På hytta" group={visit.atCabin} opened={false} kind="local" />
@@ -85,6 +93,7 @@ function VisitDetail({ year, id }: { year: number; id: string }) {
               group={visit.fromCabin}
               opened={false}
               kind="journey"
+              averageMinutes={summary?.avgFromCabinMinutes}
             />
           )}
         </>

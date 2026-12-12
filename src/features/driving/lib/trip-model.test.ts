@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  averageComparison,
+  driveTone,
   groupRoute,
   groupHeaderLine,
   legRoute,
@@ -108,19 +110,70 @@ describe('groupHeaderLine', () => {
   })
 })
 
+describe('driveTone', () => {
+  it('marks a drive 10 minutes or more shorter or longer than the average', () => {
+    expect(driveTone(200, 220)).toBe('faster')
+    expect(driveTone(210, 220)).toBe('faster')
+    expect(driveTone(230, 220)).toBe('slower')
+    expect(driveTone(250, 220)).toBe('slower')
+  })
+
+  it('leaves a drive less than 10 minutes from the average unmarked', () => {
+    expect(driveTone(211, 220)).toBeUndefined()
+    expect(driveTone(220, 220)).toBeUndefined()
+    expect(driveTone(229, 220)).toBeUndefined()
+  })
+
+  it('is the same for a short and a long average', () => {
+    expect(driveTone(30, 40)).toBe('faster')
+    expect(driveTone(31, 40)).toBeUndefined()
+    expect(driveTone(308, 318)).toBe('faster')
+    expect(driveTone(309, 318)).toBeUndefined()
+  })
+
+  it('has no tone without an average', () => {
+    expect(driveTone(200, null)).toBeUndefined()
+    expect(driveTone(200, undefined)).toBeUndefined()
+  })
+})
+
+describe('averageComparison', () => {
+  it('says how far a drive is from the average', () => {
+    expect(averageComparison(208, 220)).toBe('12 min raskere')
+    expect(averageComparison(285, 220)).toBe('1 t 5 min tregere')
+    expect(averageComparison(220, 220)).toBe('Som snittet')
+  })
+
+  it('says nothing without an average', () => {
+    expect(averageComparison(208, null)).toBeUndefined()
+  })
+})
+
 describe('visitRowStats', () => {
   it('gives the drives to and from the cabin', () => {
     expect(
       visitRowStats({ toCabin: { drivingMinutes: 200 }, fromCabin: { drivingMinutes: 253 } }),
     ).toEqual([
-      { kind: 'toCabin', text: '3 t 20 min' },
-      { kind: 'fromCabin', text: '4 t 13 min' },
+      { kind: 'toCabin', text: '3 t 20 min', tone: undefined },
+      { kind: 'fromCabin', text: '4 t 13 min', tone: undefined },
+    ])
+  })
+
+  it('gives each drive its tone against the averages', () => {
+    expect(
+      visitRowStats(
+        { toCabin: { drivingMinutes: 200 }, fromCabin: { drivingMinutes: 253 } },
+        { toCabin: 230, fromCabin: 220 },
+      ),
+    ).toEqual([
+      { kind: 'toCabin', text: '3 t 20 min', tone: 'faster' },
+      { kind: 'fromCabin', text: '4 t 13 min', tone: 'slower' },
     ])
   })
 
   it('leaves out a missing group', () => {
     expect(visitRowStats({ fromCabin: { drivingMinutes: 45 } })).toEqual([
-      { kind: 'fromCabin', text: '45 min' },
+      { kind: 'fromCabin', text: '45 min', tone: undefined },
     ])
     expect(visitRowStats({ toCabin: null, fromCabin: null })).toEqual([])
   })

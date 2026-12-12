@@ -5,6 +5,7 @@ import IconStats from '@/features/driving/components/IconStats.tsx'
 import {
   tripCountText,
   visitRowStats,
+  type DriveAverages,
   type RowStatKind,
 } from '@/features/driving/lib/trip-model.ts'
 import { formatKmDecimalUnit } from '@/shared/lib/distance.ts'
@@ -27,10 +28,11 @@ const STAT_ICON: Record<RowStatKind, { icon: LucideIcon; label: string }> = {
 
 // A visit in the Kjøring tab, one card (a `List` with one row, as on a reservation card): the state
 // and the number of the visit, the dates, the driving time to and from the cabin, and on the right
-// the number of trips with the distance. A tap opens the visit's trips. A function, not a
+// the number of trips with the distance. A drive clearly shorter or longer than the average of the
+// year (`averages`) is colored. A tap opens the visit's trips. A function, not a
 // component: Framework7's `List` wants `ListItem` elements as direct children, or it does not draw
 // the list.
-export function renderVisitRow(visit: TripVisit, year: number) {
+export function renderVisitRow(visit: TripVisit, year: number, averages: DriveAverages) {
   const status = STATUS[visit.status]
   // The dates come from the instants, in Oslo time: `startDate` is the UTC date.
   const start = instantToOslo(visit.startTime).date
@@ -54,7 +56,10 @@ export function renderVisitRow(visit: TripVisit, year: number) {
         </span>
         <span slot="text">
           <IconStats
-            stats={visitRowStats(visit).map(({ kind, text }) => ({ ...STAT_ICON[kind], text }))}
+            stats={visitRowStats(visit, averages).map(({ kind, ...stat }) => ({
+              ...STAT_ICON[kind],
+              ...stat,
+            }))}
           />
         </span>
       </ListItem>
