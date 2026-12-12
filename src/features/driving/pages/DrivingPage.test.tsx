@@ -64,28 +64,64 @@ describe('DrivingPage', () => {
 
     expect(await screen.findByText(`Ingen kjøring i ${thisYear}`)).toBeInTheDocument()
     expect(screen.queryByText('Dette året')).not.toBeInTheDocument()
-    for (const label of ['Besøk', 'Bilturer', 'Kjørte km', 'Kjøretid']) {
+    for (const label of [
+      'Besøk',
+      'Bilturer',
+      'Kjørte km',
+      'Kjøretid',
+      'Snitt til hytta',
+      'Snitt hjem',
+    ]) {
       const card = screen.getAllByText(label, { selector: '.stat-card-label' })[0]
       expect(card).toBeInTheDocument()
     }
+    // No visit, no average: a dash instead of a time.
+    expect(screen.getAllByText('–', { selector: '.stat-card-value' })).toHaveLength(2)
   })
 
   it('lists the visits with the totals of the year', async () => {
-    stubApi((year) => vehicleTrips(year, [visit({ id: 'v1', status: 'COMPLETED' })]))
+    const base = visit()
+    stubApi((year) =>
+      vehicleTrips(year, [
+        visit({
+          id: 'v1',
+          status: 'COMPLETED',
+          totals: { ...base.totals, drivingMinutes: 240 },
+          toCabin: { ...base.toCabin!, drivingMinutes: 200 },
+          fromCabin: { ...base.fromCabin!, drivingMinutes: 253 },
+        }),
+      ]),
+    )
     await openDriving()
 
     expect(await screen.findByText('240,7 km')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Avstand' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Kjøretid til hytta' }).parentElement).toHaveTextContent(
-      '2 t',
+      '3 t 20 min',
     )
     expect(
       screen.getByRole('img', { name: 'Kjøretid hjem fra hytta' }).parentElement,
-    ).toHaveTextContent('2 t')
+    ).toHaveTextContent('4 t 13 min')
     expect(screen.getByText('2 turer')).toBeInTheDocument()
     // A completed visit has no status icon.
     expect(screen.getByText('241', { selector: '.stat-card-value' })).toBeInTheDocument()
     expect(screen.getByText('4 t', { selector: '.stat-card-value' })).toBeInTheDocument()
+    // The averages to and from the cabin of the year (the visit drove 3 t 20 min and 4 t 13 min).
+    const card = (label: string) =>
+      screen.getByText(label, { selector: '.stat-card-label' }).closest('.stat-card')
+    expect(card('Snitt til hytta')).toHaveTextContent('3 t 20 min')
+    expect(card('Snitt hjem')).toHaveTextContent('4 t 13 min')
+  })
+
+  it('shows a dash for the average of a direction that no visit has', async () => {
+    stubApi((year) => vehicleTrips(year, [visit({ toCabin: null })]))
+    await openDriving()
+
+    await screen.findByText('240,7 km')
+    const card = (label: string) =>
+      screen.getByText(label, { selector: '.stat-card-label' }).closest('.stat-card')
+    expect(card('Snitt til hytta')).toHaveTextContent('–')
+    expect(card('Snitt hjem')).toHaveTextContent('2 t')
   })
 
   it.each([

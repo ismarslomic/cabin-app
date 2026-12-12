@@ -89,9 +89,18 @@ export function vehicleTrips(
       tripCount: visits.reduce((sum, item) => sum + item.totals.tripCount, 0),
       distanceKm: visits.reduce((sum, item) => sum + item.totals.distanceKm, 0),
       drivingMinutes: visits.reduce((sum, item) => sum + item.totals.drivingMinutes, 0),
+      avgToCabinMinutes: average(visits.flatMap((item) => item.toCabin?.drivingMinutes ?? [])),
+      avgFromCabinMinutes: average(visits.flatMap((item) => item.fromCabin?.drivingMinutes ?? [])),
     },
     visits,
   }
+}
+
+// The mean in whole minutes (decimals dropped), null for no values: how the API gives the averages.
+function average(values: number[]): number | null {
+  return values.length === 0
+    ? null
+    : Math.floor(values.reduce((sum, value) => sum + value, 0) / values.length)
 }
 
 /**

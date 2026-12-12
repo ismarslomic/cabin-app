@@ -866,6 +866,16 @@ export interface components {
              * @example 1830
              */
             drivingMinutes: number;
+            /**
+             * @description Average driving time to the cabin in whole minutes (decimals dropped): the mean of drivingMinutes of the toCabin group over the visits that have one. Null when no visit of the year has trips to the cabin.
+             * @example 218
+             */
+            avgToCabinMinutes?: number | null;
+            /**
+             * @description Average driving time from the cabin in whole minutes (decimals dropped): the mean of drivingMinutes of the fromCabin group over the visits that have one. Null when no visit of the year has trips from the cabin.
+             * @example 205
+             */
+            avgFromCabinMinutes?: number | null;
         };
         /**
          * VisitCheckInResponse

@@ -6,7 +6,7 @@ import './visit-row.css'
 const wave = 'skeleton-text skeleton-effect-wave'
 
 // Framework7's skeleton font only has plain ASCII glyphs: keep the placeholder texts ASCII-only.
-const LABELS = ['Xxxxxx', 'Xxxxxxxx', 'Xxxxxxxxx', 'Xxxxxxxxxx']
+const LABELS = ['Xxxxxx', 'Xxxxxxxx', 'Xxxxxxxxx', 'Xxxxxxxxxx', 'Xxxxxxxxxxx', 'Xxxxxxxxxxxx']
 
 // Placeholder for the Kjøring list while the API answers: the same structure as the loaded page
 // (the stat cards and the visit rows), without the year stepper, which works while loading.
@@ -18,7 +18,7 @@ export default function DrivingSkeleton() {
       </div>
       <div aria-hidden="true">
         <Block inset className="stat-grid">
-          <div className="grid grid-cols-2 grid-gap">
+          <div className="grid grid-cols-3 grid-gap">
             {LABELS.map((label) => (
               <Card key={label} className="stat-card">
                 <span className="skeleton-block skeleton-effect-wave driving-skeleton-icon" />

@@ -1,5 +1,5 @@
 import { Block } from 'framework7-react'
-import { Car, Clock, Route, Users } from 'lucide-react'
+import { Car, Clock, LogIn, LogOut, Route, Users } from 'lucide-react'
 import { useState } from 'react'
 import { useVehicleTrips } from '@/features/driving/api/useVehicleTrips.ts'
 import DrivingSkeleton from '@/features/driving/components/DrivingSkeleton.tsx'
@@ -12,6 +12,13 @@ import AppPage from '@/shared/ui/AppPage.tsx'
 import StatGrid from '@/shared/ui/StatGrid.tsx'
 import YearStepper from '@/shared/ui/YearStepper.tsx'
 import './DrivingPage.css'
+
+// The average driving time of a year to or from the cabin; a dash when no visit of the year has
+// such a trip.
+const NO_AVERAGE = '–'
+function averageMinutes(minutes: number | null | undefined): string {
+  return minutes == null ? NO_AVERAGE : formatDuration(minutes)
+}
 
 // The Kjøring tab: the vehicle trips of a year, as totals and one row per visit that has trips.
 export default function DrivingPage() {
@@ -27,7 +34,7 @@ export default function DrivingPage() {
       {state.status === 'ready' && (
         <>
           <StatGrid
-            columns={2}
+            columns={3}
             stats={[
               { icon: Users, value: String(state.trips.summary.visitCount), label: 'Besøk' },
               { icon: Car, value: String(state.trips.summary.tripCount), label: 'Bilturer' },
@@ -40,6 +47,16 @@ export default function DrivingPage() {
                 icon: Clock,
                 value: formatDuration(state.trips.summary.drivingMinutes),
                 label: 'Kjøretid',
+              },
+              {
+                icon: LogIn,
+                value: averageMinutes(state.trips.summary.avgToCabinMinutes),
+                label: 'Snitt til hytta',
+              },
+              {
+                icon: LogOut,
+                value: averageMinutes(state.trips.summary.avgFromCabinMinutes),
+                label: 'Snitt hjem',
               },
             ]}
           />
