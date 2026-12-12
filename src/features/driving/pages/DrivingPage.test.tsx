@@ -298,6 +298,15 @@ describe('DrivingPage', () => {
       expect(within(group).queryByText('Turer')).not.toBeInTheDocument()
     })
 
+    it('leaves no focus on the page that was left, which Framework7 hides', async () => {
+      stubApi((year) => vehicleTrips(year, [visit()]))
+      const user = await openDriving()
+      await open(user)
+
+      const previous = document.querySelector('.page[data-name="driving"]') as HTMLElement
+      expect(previous.contains(document.activeElement)).toBe(false)
+    })
+
     it('lists the distance in a journey group, but not in the cabin group that shows it in its header', async () => {
       stubApi((year) =>
         vehicleTrips(year, [
