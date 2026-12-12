@@ -10,3 +10,12 @@
   gap: 4px;
   white-space: nowrap;
 }
+
+/* Framework7 draws the text of a list item as a `-webkit-box` with a line clamp, `overflow: hidden`
+   and an ellipsis. A row of figures inside it was cut with "…" on an iPhone ("3 t 8 m…") although
+   there was room. As a plain block the figures keep their own wrapping (`.icon-stats`). */
+.item-text:has(.icon-stats) {
+  display: block;
+  overflow: visible;
+  max-height: none;
+}
