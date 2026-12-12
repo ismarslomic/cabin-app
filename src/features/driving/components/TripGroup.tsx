@@ -107,12 +107,21 @@ export default function TripGroup({
           </AccordionToggle>
           <AccordionContent>
             <List dividersIos>
-              {/* The cabin group has its distance in the header already. */}
-              {journey && (
-                <ListItem title="Distanse" after={formatKmDecimalUnit(group.distanceKm)} />
+              {/* The open group adds what the header does not show: a journey has its driving time
+                  there (the comparison with the average belongs right under it), the cabin group its
+                  distance. */}
+              {comparison && (
+                <ListItem title="Mot snittet">
+                  <span slot="after" className={tone ? `drive-${tone}` : undefined}>
+                    {comparison}
+                  </span>
+                </ListItem>
               )}
-              <ListItem title="Kjøretid" after={formatDuration(group.drivingMinutes)} />
-              {comparison && <ListItem title="Mot snittet" after={comparison} />}
+              {journey ? (
+                <ListItem title="Distanse" after={formatKmDecimalUnit(group.distanceKm)} />
+              ) : (
+                <ListItem title="Kjøretid" after={formatDuration(group.drivingMinutes)} />
+              )}
               {group.averageSpeedKmh !== undefined && (
                 <ListItem title="Snittfart" after={formatSpeedKmh(group.averageSpeedKmh)} />
               )}

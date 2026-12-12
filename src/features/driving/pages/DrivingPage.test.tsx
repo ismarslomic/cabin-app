@@ -281,6 +281,11 @@ describe('DrivingPage', () => {
       expect(group('Hjem fra hytta').querySelector('.trip-group-delta')).toBeNull()
       // The open group still has the comparison in words, marked or not.
       expect(group('Hjem fra hytta')).toHaveTextContent('Mot snittet5 min raskere')
+      expect(
+        within(group('Hjem fra hytta') as HTMLElement)
+          .getByText('5 min raskere')
+          .className.includes('drive-'),
+      ).toBe(false)
     })
 
     it('labels the trips of a group with their number instead of a row', async () => {
@@ -308,6 +313,26 @@ describe('DrivingPage', () => {
       expect(within(group('Til hytta') as HTMLElement).getByText('Distanse')).toBeInTheDocument()
       expect(within(group('På hytta') as HTMLElement).queryByText('Distanse')).toBeNull()
       expect(group('På hytta')).toHaveTextContent('3,2 km')
+    })
+
+    it('lists the driving time only in the cabin group, where the header does not show it', async () => {
+      stubApi((year) =>
+        vehicleTrips(year, [
+          visit({
+            atCabin: { tripCount: 1, distanceKm: 3.2, drivingMinutes: 6, trips: [leg()] },
+          }),
+        ]),
+      )
+      const user = await openDriving()
+      await open(user)
+
+      const group = (title: string) =>
+        within(screen.getByText(title).closest('.accordion-item') as HTMLElement)
+      // The journeys show it in the header (the end), so their rows start with Distanse.
+      expect(group('Til hytta').queryByText('Kjøretid')).toBeNull()
+      expect(group('Hjem fra hytta').queryByText('Kjøretid')).toBeNull()
+      expect(group('Til hytta').getByText('Distanse')).toBeInTheDocument()
+      expect(group('På hytta').getByText('Kjøretid')).toBeInTheDocument()
     })
 
     it('puts the direction icon of the list before the titles of the journeys only', async () => {
@@ -340,6 +365,11 @@ describe('DrivingPage', () => {
 
       const group = (title: string) => screen.getByText(title).closest('.accordion-item')
       expect(group('Til hytta')).toHaveTextContent('Mot snittet12 min raskere')
+      // The value has the color of the marked drive; it comes first, right under the header.
+      expect(within(group('Til hytta') as HTMLElement).getByText('12 min raskere')).toHaveClass(
+        'drive-faster',
+      )
+      expect(group('Til hytta')?.querySelector('.list li')).toHaveTextContent('Mot snittet')
       expect(group('Hjem fra hytta')).not.toHaveTextContent('Mot snittet')
       // The driving time in the header of the group is colored like on the list, only with an average.
       const duration = (title: string) =>
