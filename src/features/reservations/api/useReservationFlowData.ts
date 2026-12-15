@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { loadGuests } from '@/features/reservations/api/guests-api.ts'
-import { useOnGuestsChanged } from '@/features/reservations/api/guests-changed.ts'
+import { useOnGuestsChanged } from '@/features/reservations/events/guests-changed.ts'
 import { fetchReservations, getReservation } from '@/features/reservations/api/reservations-api.ts'
 import type { Guest, Reservation } from '@/features/reservations/api/types.ts'
 import { maxDate } from '@/features/reservations/lib/period.ts'

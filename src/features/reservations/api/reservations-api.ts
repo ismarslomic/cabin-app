@@ -4,7 +4,7 @@ import type {
   ReservationList,
   ReservationUpdate,
 } from '@/features/reservations/api/types.ts'
-import { notifyReservationsChanged } from '@/features/reservations/api/reservations-changed.ts'
+import { notifyReservationsChanged } from '@/features/reservations/events/reservations-changed.ts'
 import { ensureOk } from '@/shared/lib/api-error.ts'
 import { appFetch } from '@/shared/lib/http.ts'
 

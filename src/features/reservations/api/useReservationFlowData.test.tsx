@@ -1,7 +1,7 @@
 import { f7 } from 'framework7-react'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { notifyGuestsChanged } from '@/features/reservations/api/guests-changed.ts'
+import { notifyGuestsChanged } from '@/features/reservations/events/guests-changed.ts'
 import { resetGuestsCache } from '@/features/reservations/api/guests-api.ts'
 import { useReservationFlowData } from '@/features/reservations/api/useReservationFlowData.ts'
 import { resetInvalidations } from '@/shared/lib/invalidation.ts'

@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useOnGuestsChanged } from '@/features/reservations/api/guests-changed.ts'
+import { useOnGuestsChanged } from '@/features/reservations/events/guests-changed.ts'
 import { resetInvalidations } from '@/shared/lib/invalidation.ts'
 import {
   createGuest,

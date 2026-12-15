@@ -3,7 +3,7 @@ export { fetchReservationGroups } from '@/features/reservations/api/reservations
 export {
   notifyReservationsChanged,
   useOnReservationsChanged,
-} from '@/features/reservations/api/reservations-changed.ts'
+} from '@/features/reservations/events/reservations-changed.ts'
 export type { Reservation, ReservationList } from '@/features/reservations/api/types.ts'
 export { useCanReserve } from '@/features/reservations/api/useCanReserve.ts'
 export { useEditReservation } from '@/features/reservations/api/useEditReservation.ts'

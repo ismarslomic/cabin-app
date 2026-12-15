@@ -1,4 +1,4 @@
-import { notifyGuestsChanged } from '@/features/reservations/api/guests-changed.ts'
+import { notifyGuestsChanged } from '@/features/reservations/events/guests-changed.ts'
 import type { Guest, GuestCreate } from '@/features/reservations/api/types.ts'
 import { ensureOk } from '@/shared/lib/api-error.ts'
 import { appFetch } from '@/shared/lib/http.ts'
