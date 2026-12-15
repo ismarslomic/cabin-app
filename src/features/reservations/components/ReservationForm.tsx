@@ -9,9 +9,11 @@ import {
   Page,
 } from 'framework7-react'
 import { useEffect, useRef, useState } from 'react'
+import { useCanCreateGuest } from '@/features/reservations/api/useCanReserve.ts'
 import type { PeriodProblem, SaveFailure } from '@/features/reservations/api/error-texts.ts'
 import type { Guest, Reservation } from '@/features/reservations/api/types.ts'
 import GuestDetail from '@/features/reservations/components/GuestDetail.tsx'
+import NewGuestPopup from '@/features/reservations/components/NewGuestPopup.tsx'
 import GuestPicker from '@/features/reservations/components/GuestPicker.tsx'
 import CheckInOutSection from '@/features/reservations/components/CheckInOutSection.tsx'
 import GuestsSection from '@/features/reservations/components/GuestsSection.tsx'
@@ -101,6 +103,11 @@ export default function ReservationForm({
   // taken out, so the popup does not slide away empty.
   const [removingGuestId, setRemovingGuestId] = useState<string | null>(null)
   const [picking, setPicking] = useState(false)
+  // The form for a new guest sits over the picker, which stays open so the ticked guests survive.
+  const canCreateGuest = useCanCreateGuest()
+  const [registering, setRegistering] = useState(false)
+  // The guest just registered, ticked in the picker once the reloaded guest list has it.
+  const [newGuestId, setNewGuestId] = useState<string>()
   const [confirmingCancel, setConfirmingCancel] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -286,9 +293,29 @@ export default function ReservationForm({
         onAdd={(guestIds) => {
           setDraftGuests((current) => addGuests(current, guestIds))
           setPicking(false)
+          setNewGuestId(undefined)
         }}
         onClose={() => {
           setPicking(false)
+          setNewGuestId(undefined)
+        }}
+        onRegisterNew={
+          canCreateGuest
+            ? () => {
+                setRegistering(true)
+              }
+            : undefined
+        }
+        newGuestId={newGuestId}
+      />
+      <NewGuestPopup
+        opened={registering}
+        onCreated={(guest) => {
+          setNewGuestId(guest.id)
+          setRegistering(false)
+        }}
+        onClose={() => {
+          setRegistering(false)
         }}
       />
       <GuestDetail

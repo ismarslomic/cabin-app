@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import { fetchProfile, updateProfile } from '@/features/profile/api/profile-api.ts'
 import { setProfile, useProfile } from '@/features/profile/api/profile-store.ts'
 import type { Gender, Profile } from '@/features/profile/api/types.ts'
-import { birthYearErrorMessage, parseBirthYear } from '@/features/profile/birth-year.ts'
-import { genderLabels } from '@/features/profile/labels.ts'
+import { birthYearErrorMessage, parseBirthYear } from '@/shared/lib/birth-year.ts'
+import { genderLabels } from '@/shared/lib/person-labels.ts'
 import {
   isVersionConflict,
   saveFailureText,

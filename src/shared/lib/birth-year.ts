@@ -3,7 +3,13 @@ import { isNumber } from '@/shared/lib/numbers.ts'
 
 const MIN_BIRTH_YEAR = 1900
 
-/** A birth year as an integer between 1900 and the current year, or null when it is not valid. */
+/**
+ * A birth year as an integer between 1900 and the current year, or null when it is not valid.
+ *
+ * @example
+ * parseBirthYear('1985') // 1985
+ * parseBirthYear('85') // null
+ */
 export function parseBirthYear(value: string, currentYear = currentYearInOslo()): number | null {
   const text = value.trim()
   if (!isNumber(text)) return null

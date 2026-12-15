@@ -21,3 +21,13 @@ export function canCreateReservation(role: AppRole): boolean {
 export function canEditReservation(role: AppRole): boolean {
   return role === 'ADMIN' || role === 'FAMILY_USER'
 }
+
+/**
+ * Whether a role may register a new guest (the API answers 403 for everyone but an admin).
+ *
+ * @example
+ * canCreateGuest('FAMILY_USER') // false
+ */
+export function canCreateGuest(role: AppRole): boolean {
+  return role === 'ADMIN'
+}

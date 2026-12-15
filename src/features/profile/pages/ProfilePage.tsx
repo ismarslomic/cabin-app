@@ -1,7 +1,7 @@
 import { Block, Link, List, ListItem, Navbar, NavRight, Preloader } from 'framework7-react'
 import { loadProfile, reloadProfile, useProfile } from '@/features/profile/api/profile-store.ts'
 import Avatar from '@/features/profile/components/Avatar.tsx'
-import { genderLabels, roleLabels } from '@/features/profile/labels.ts'
+import { genderLabels, roleLabels } from '@/shared/lib/person-labels.ts'
 import AppPage from '@/shared/ui/AppPage.tsx'
 import ErrorState from '@/shared/ui/ErrorState.tsx'
 

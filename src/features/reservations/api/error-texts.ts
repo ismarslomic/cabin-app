@@ -76,3 +76,30 @@ export function describeDeleteFailure(failure: Failure): DeleteFailure {
   }
   return { kind: 'inline', text: 'Kunne ikke slette reservasjonen. Prøv igjen.' }
 }
+
+/** What a failed guest registration shows: under the email field, or in a line under the form. */
+export type GuestCreateFailure = { kind: 'email' | 'inline'; text: string }
+
+const guestCreateTexts = {
+  emailInUse: 'Denne e-postadressen brukes av en annen gjest.',
+  invalid: 'Ugyldig verdi. Sjekk feltene og prøv igjen.',
+  general: 'Kunne ikke registrere gjesten. Prøv igjen.',
+}
+
+/**
+ * Maps a failed guest registration, which is not handled for the whole app, to what the UI shows.
+ * Never uses `ApiError.message`. A 409 on this request is the email, also when the body could not
+ * be read.
+ */
+export function describeGuestCreateFailure(failure: Failure): GuestCreateFailure {
+  const inline = (text: string): GuestCreateFailure => ({ kind: 'inline', text })
+  if (failure.kind !== 'api') return inline(guestCreateTexts.general)
+
+  const { status, code } = failure
+  if (code === 'EMAIL_IN_USE' || status === 409) {
+    return { kind: 'email', text: guestCreateTexts.emailInUse }
+  }
+  if (code === 'INVALID_REQUEST' || status === 400) return inline(guestCreateTexts.invalid)
+  if (status === 503) return inline(busyText)
+  return inline(guestCreateTexts.general)
+}

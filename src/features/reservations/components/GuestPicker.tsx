@@ -1,4 +1,5 @@
 import { Block, BlockTitle, List, ListItem, PageContent, Searchbar, Sheet } from 'framework7-react'
+import { UserPlus } from 'lucide-react'
 import { type ChangeEvent, useState } from 'react'
 import '@/features/reservations/components/GuestPicker.css'
 import ModalHeader from '@/shared/ui/ModalHeader.tsx'
@@ -14,6 +15,10 @@ interface GuestPickerProps {
   room: number
   onAdd: (guestIds: string[]) => void
   onClose: () => void
+  /** Opens the form for a new guest; without it (not an admin) there is no "Registrer ny gjest" row. */
+  onRegisterNew?: () => void
+  /** A guest that was just registered: it is ticked as soon as it is in `available`. */
+  newGuestId?: string
 }
 
 interface GuestGroupProps {
@@ -57,7 +62,15 @@ function GuestGroup({ title, guests, selected, full, onToggle }: GuestGroupProps
 }
 
 // A sheet to pick guests that are not on the reservation yet. Nothing is added until "Legg til".
-export default function GuestPicker({ opened, available, room, onAdd, onClose }: GuestPickerProps) {
+export default function GuestPicker({
+  opened,
+  available,
+  room,
+  onAdd,
+  onClose,
+  onRegisterNew,
+  newGuestId,
+}: GuestPickerProps) {
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string[]>([])
   const shown = filterGuests(available, query)
@@ -70,6 +83,18 @@ export default function GuestPicker({ opened, available, room, onAdd, onClose }:
     setMounted(true)
     setQuery('')
     setSelected([])
+  }
+
+  // A guest registered from here arrives with the reloaded guest list: tick it, once, when it does.
+  // It is not ticked while the list is missing it, so "Legg til valgte" never gets an unknown id.
+  const [tickedNewGuestId, setTickedNewGuestId] = useState<string>()
+  if (
+    newGuestId !== undefined &&
+    newGuestId !== tickedNewGuestId &&
+    available.some((guest) => guest.id === newGuestId)
+  ) {
+    setTickedNewGuestId(newGuestId)
+    setSelected((current) => [...current, newGuestId])
   }
 
   const toggle = (guestId: string) => {
@@ -124,6 +149,15 @@ export default function GuestPicker({ opened, available, room, onAdd, onClose }:
               }}
             />
           </div>
+          {onRegisterNew && (
+            <List strong inset dividersIos>
+              <ListItem link="#" title="Registrer ny gjest" onClick={onRegisterNew}>
+                <span slot="media">
+                  <UserPlus size={22} aria-hidden="true" />
+                </span>
+              </ListItem>
+            </List>
+          )}
           {available.length === 0 && <Block>Alle gjestene er allerede lagt til.</Block>}
           {available.length > 0 && shown.length === 0 && <Block>Ingen gjester funnet.</Block>}
           <GuestGroup
