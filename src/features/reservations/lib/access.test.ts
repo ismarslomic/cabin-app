@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { canCreateReservation, canEditReservation } from '@/features/reservations/lib/access.ts'
+import {
+  canCreateGuest,
+  canCreateReservation,
+  canEditReservation,
+} from '@/features/reservations/lib/access.ts'
 
 describe('canCreateReservation', () => {
   it('lets an admin and a family user create reservations', () => {
@@ -20,5 +24,13 @@ describe('canEditReservation', () => {
 
   it('does not let a guest user', () => {
     expect(canEditReservation('GUEST_USER')).toBe(false)
+  })
+})
+
+describe('canCreateGuest', () => {
+  it('lets only an admin register a guest', () => {
+    expect(canCreateGuest('ADMIN')).toBe(true)
+    expect(canCreateGuest('FAMILY_USER')).toBe(false)
+    expect(canCreateGuest('GUEST_USER')).toBe(false)
   })
 })

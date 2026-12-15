@@ -8,7 +8,7 @@ import {
   deleteReservation,
   updateReservation,
 } from '@/features/reservations/api/reservations-api.ts'
-import { notifyReservationsChanged } from '@/features/reservations/api/reservations-changed.ts'
+import { notifyReservationsChanged } from '@/features/reservations/events/reservations-changed.ts'
 import type { Guest, Reservation } from '@/features/reservations/api/types.ts'
 import { useReservationFlowData } from '@/features/reservations/api/useReservationFlowData.ts'
 import FlowSkeleton from '@/features/reservations/components/FlowSkeleton.tsx'

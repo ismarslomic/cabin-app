@@ -41,6 +41,8 @@ const guest = (id: string, firstName: string, isFamily: boolean) => ({
   isFamily,
 })
 
+const nora = guest('nora', 'Nora', false)
+
 // Ola and Kari are family; Per (the current user) and Siri are not.
 const allGuests = [
   guest('kari', 'Kari', true),
@@ -54,6 +56,10 @@ interface Stub {
   guests?: unknown[]
   /** The answer to creating a reservation; a created reservation by default. */
   create?: (body: unknown) => Promise<Response>
+  /** The role of the current user; a family user by default. */
+  role?: string
+  /** The answer to registering a guest; the guest is then also in the list. */
+  registerGuest?: (body: unknown) => Promise<Response>
 }
 
 // jsdom has no CSS transitions: finish the closing of the guest popup by hand.
@@ -73,16 +79,27 @@ function stubReservations({
   reservations = [],
   guests = allGuests,
   create = () => Promise.resolve(Response.json({ id: 'new' }, { status: 201 })),
+  role = 'FAMILY_USER',
+  registerGuest,
 }: Stub = {}) {
+  let registered: unknown
   fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+    if (url === '/api/guests' && init?.method === 'POST' && registerGuest) {
+      return registerGuest(JSON.parse(init.body as string)).then((response) => {
+        if (response.ok) registered = nora
+        return response
+      })
+    }
     if (url === '/api/reservations' && init?.method === 'POST') {
       return create(JSON.parse(init.body as string))
     }
     if (url.startsWith('/api/reservations')) {
       return Promise.resolve(Response.json(reservationList({ next: reservations })))
     }
-    if (url === '/api/guests') return Promise.resolve(Response.json(guests))
-    if (url === '/api/me') return Promise.resolve(Response.json({ id: 'per', role: 'FAMILY_USER' }))
+    if (url === '/api/guests') {
+      return Promise.resolve(Response.json(registered ? [...guests, registered] : guests))
+    }
+    if (url === '/api/me') return Promise.resolve(Response.json({ id: 'per', role }))
     return Promise.resolve(new Response(null, { status: 404 }))
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -388,6 +405,40 @@ describe('NewReservationPopup', () => {
 
       expect(screen.getByText('Gjester (4)')).toBeInTheDocument()
       expect(screen.getByText('Alle gjestene er allerede lagt til.')).toBeInTheDocument()
+    })
+
+    it('has no row for registering a guest for a family user', async () => {
+      stubReservations()
+      const user = await openGuests()
+
+      await user.click(screen.getByRole('link', { name: 'Legg til gjest' }))
+
+      expect(await screen.findByText('Velg gjester')).toBeInTheDocument()
+      expect(screen.queryByText('Registrer ny gjest')).not.toBeInTheDocument()
+    })
+
+    it('lets an admin register a guest from the picker, which is then ticked', async () => {
+      stubReservations({
+        role: 'ADMIN',
+        registerGuest: () => Promise.resolve(Response.json({ id: 'nora' }, { status: 201 })),
+      })
+      const user = await openGuests()
+      await user.click(screen.getByRole('link', { name: 'Legg til gjest' }))
+      await user.click(await screen.findByRole('checkbox', { name: 'Siri Test' }))
+
+      await user.click(await screen.findByText('Registrer ny gjest'))
+      await user.type(await screen.findByRole('textbox', { name: 'Fornavn' }), 'Nora')
+      await user.type(screen.getByRole('textbox', { name: 'Etternavn' }), 'Test')
+      await user.type(screen.getByRole('textbox', { name: 'Fødselsår' }), '1990')
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Kjønn' }), 'FEMALE')
+      await user.click(screen.getByRole('link', { name: 'Registrer gjest' }))
+
+      // The guest list is loaded again, and the new guest is ticked next to the one ticked before.
+      expect(await screen.findByText('2 valgt')).toBeInTheDocument()
+      expect(screen.getByRole('checkbox', { name: 'Nora Test' })).toBeChecked()
+      expect(screen.getByRole('checkbox', { name: 'Siri Test' })).toBeChecked()
+      await user.click(screen.getByRole('link', { name: 'Legg til valgte' }))
+      expect(screen.getByText('Gjester (5)')).toBeInTheDocument()
     })
 
     it('starts empty each time the picker is opened', async () => {

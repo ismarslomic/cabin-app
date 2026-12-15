@@ -8,7 +8,7 @@ import {
   getReservation,
   updateReservation,
 } from '@/features/reservations/api/reservations-api.ts'
-import { useOnReservationsChanged } from '@/features/reservations/api/reservations-changed.ts'
+import { useOnReservationsChanged } from '@/features/reservations/events/reservations-changed.ts'
 import { ApiRequestError } from '@/shared/lib/api-error.ts'
 import { SessionExpiredError } from '@/shared/lib/http.ts'
 import { reservationList } from '@/test/reservation-list.ts'

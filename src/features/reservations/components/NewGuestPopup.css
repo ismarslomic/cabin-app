@@ -1,0 +1,6 @@
+/* The form for a new guest opens over the guest sheet, which stays open underneath. Framework7 puts
+   a sheet (12500) above a popup (11000), so without this the form would open behind the sheet and
+   a tap on "Registrer ny gjest" would seem to do nothing. */
+.popup.new-guest-popup {
+  z-index: 13000;
+}

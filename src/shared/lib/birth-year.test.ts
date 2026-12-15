@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { birthYearErrorMessage, parseBirthYear } from '@/features/profile/birth-year.ts'
+import { birthYearErrorMessage, parseBirthYear } from '@/shared/lib/birth-year.ts'
 
 describe('parseBirthYear', () => {
   it.each([

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   describeDeleteFailure,
+  describeGuestCreateFailure,
   describeSaveFailure,
 } from '@/features/reservations/api/error-texts.ts'
 import type { Failure } from '@/shared/lib/api-error.ts'
@@ -101,5 +102,37 @@ describe('describeDeleteFailure', () => {
       kind: 'inline',
       text: 'Kunne ikke slette reservasjonen. Prøv igjen.',
     })
+  })
+})
+
+describe('describeGuestCreateFailure', () => {
+  it('puts a used email under the email field', () => {
+    const failure = { kind: 'api', status: 409, code: 'EMAIL_IN_USE' } as const
+    expect(describeGuestCreateFailure(failure)).toEqual({
+      kind: 'email',
+      text: 'Denne e-postadressen brukes av en annen gjest.',
+    })
+    expect(describeGuestCreateFailure({ kind: 'api', status: 409, code: undefined }).kind).toBe(
+      'email',
+    )
+  })
+
+  it('tells about invalid values and a busy service', () => {
+    expect(describeGuestCreateFailure({ kind: 'api', status: 400, code: undefined })).toEqual({
+      kind: 'inline',
+      text: 'Ugyldig verdi. Sjekk feltene og prøv igjen.',
+    })
+    expect(describeGuestCreateFailure({ kind: 'api', status: 503, code: undefined })).toEqual({
+      kind: 'inline',
+      text: 'Tjenesten er opptatt. Prøv igjen om litt.',
+    })
+  })
+
+  it('has a general text for anything else', () => {
+    const general = { kind: 'inline', text: 'Kunne ikke registrere gjesten. Prøv igjen.' }
+    expect(describeGuestCreateFailure({ kind: 'network' })).toEqual(general)
+    expect(describeGuestCreateFailure({ kind: 'api', status: 500, code: undefined })).toEqual(
+      general,
+    )
   })
 })
