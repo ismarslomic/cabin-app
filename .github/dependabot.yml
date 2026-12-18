@@ -59,7 +59,7 @@ updates:
       # A new Node or nginx major is a deliberate upgrade: see "Updating dependencies" in README.md.
       - dependency-name: node
         update-types: ['version-update:semver-major']
-      - dependency-name: nginxinc/nginx-unprivileged
+      - dependency-name: nginx/nginx-unprivileged
         update-types: ['version-update:semver-major']
 
   - package-ecosystem: github-actions

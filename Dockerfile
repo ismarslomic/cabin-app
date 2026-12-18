@@ -10,9 +10,10 @@ COPY . .
 RUN pnpm build
 
 # Runs as a non-root user and listens on 8080. TLS is terminated in front (Cloudflare Tunnel).
-FROM nginxinc/nginx-unprivileged:1.31.7-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
-# The pinned base image is a snapshot. Install the Alpine security fixes released since, and remove curl,
-# which nothing here uses (the health check uses wget). Then go back to the image's non-root user.
+# The -alpine-slim variant has only the core nginx modules, which is all nginx/default.conf needs.
+FROM nginx/nginx-unprivileged:1.31.11-alpine-slim@sha256:9a8911e851d2d43483d4972312b9b46da6f05afb5ac5d28e77ddcf0710d829dc
+# The pinned base image is a snapshot. Install the Alpine security fixes released since. curl is not in the
+# slim image; removing it is only a safeguard (the health check uses wget). Then go back to the non-root user.
 # Changing ALPINE_FIXES (CI passes the run id) busts the layer cache, so the upgrade runs on every build.
 ARG ALPINE_FIXES=local
 USER root
