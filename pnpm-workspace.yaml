@@ -1,0 +1,11 @@
+# Security overrides for build-time transitive dependencies of vite-plugin-pwa
+# (workbox-build asks for glob ^11). Remove both blocks once workbox-build
+# depends on patched versions.
+overrides:
+  glob: ^14.0.9
+  'glob>minimatch': ^11.0.19
+
+# Lets the patched minimatch install although it is newer than minimumReleaseAge.
+# Belongs to the override above.
+minimumReleaseAgeExclude:
+  - minimatch@11.0.19
