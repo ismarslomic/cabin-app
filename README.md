@@ -265,6 +265,10 @@ Packages that must move together, or need extra care:
 | `@types/node`                                               | Follows the Node version, not the newest release: see Node below.                                                                                                                                                                                                                                                                                                                                        |
 | `lucide-react`                                              | Icons can be renamed or removed in a major; the build and type-check catch every import.                                                                                                                                                                                                                                                                                                                 |
 
+#### Security overrides
+
+`pnpm-workspace.yaml` forces `glob` (14.x) and the `minimatch` under it (11.x) to patched versions, because `workbox-build` (inside `vite-plugin-pwa`) still asks for `glob ^11` and no normal update reaches the fix. Both are build-time only. After touching `vite-plugin-pwa`, run `pnpm why glob minimatch`; when `workbox-build` depends on patched versions itself, delete the overrides (and the matching `minimumReleaseAgeExclude` line). After changing them, compare the `precache` line of the build output with the one before.
+
 ### pnpm
 
 Change `packageManager` in `package.json` to `pnpm@<version>`. CI (`pnpm/action-setup`) and the Dockerfile read it from there. Install the same version locally with `npm install -g pnpm@<version>` (under the right Node version, since global packages are per Node version), then `pnpm install` and `pnpm check`. Commit any lockfile change with it.
