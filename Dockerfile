@@ -1,6 +1,6 @@
 # Base images are pinned by exact version and digest so every build is identical; Dependabot proposes
 # updates. The Node version must equal .nvmrc exactly (CI checks this), so CI tests what ships.
-FROM node:26.15.0-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3 AS build
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
 # The Node image has no corepack: install the pnpm version pinned in "packageManager".
