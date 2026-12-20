@@ -1,6 +1,6 @@
 import type { AppNotification, NotificationFilter } from '@/features/notifications/api/types.ts'
 import { notifyNotificationsChanged } from '@/features/notifications/events/notifications-changed.ts'
-import { ensureOk } from '@/shared/lib/api-error.ts'
+import { classifyFailure, ensureOk, hasApiStatus } from '@/shared/lib/api-error.ts'
 import { appFetch } from '@/shared/lib/http.ts'
 
 const JSON_HEADERS = { Accept: 'application/json' }
@@ -60,4 +60,28 @@ export async function markAllNotificationsRead(): Promise<void> {
   const response = await appFetch('/api/notifications/mark-all-read', { method: 'POST' })
   await ensureOk(response)
   notifyNotificationsChanged()
+}
+
+/**
+ * Marks a notification read or unread, and when its `version` turns out to be old (412: it was
+ * changed elsewhere meanwhile) reads it again and applies the wanted state once more. The wish is
+ * idempotent, so nobody is asked: a notification that already has the wanted state is returned as
+ * it is. Any other failure, and a second 412, is thrown.
+ */
+export async function setNotificationReadAgain(
+  notification: AppNotification,
+  read: boolean,
+): Promise<AppNotification> {
+  try {
+    return await setNotificationRead(notification.id, notification.version, read)
+  } catch (error: unknown) {
+    if (!hasApiStatus(classifyFailure(error), 412)) throw error
+    const fresh = await fetchNotification(notification.id)
+    if ((fresh.readTime !== null) === read) {
+      // Nothing to change, but the list and the badge may not have seen the other change yet.
+      notifyNotificationsChanged()
+      return fresh
+    }
+    return setNotificationRead(fresh.id, fresh.version, read)
+  }
 }

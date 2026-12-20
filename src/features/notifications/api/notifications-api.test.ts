@@ -6,6 +6,7 @@ import {
   fetchUnreadCount,
   markAllNotificationsRead,
   setNotificationRead,
+  setNotificationReadAgain,
 } from '@/features/notifications/api/notifications-api.ts'
 import { useOnNotificationsChanged } from '@/features/notifications/events/notifications-changed.ts'
 import { ApiRequestError } from '@/shared/lib/api-error.ts'
@@ -13,6 +14,12 @@ import { SessionExpiredError } from '@/shared/lib/http.ts'
 import { notification } from '@/test/notification.ts'
 
 const fetchMock = vi.fn()
+
+// The JSON body of the n-th request.
+function sentBody(call: number): unknown {
+  const init = fetchMock.mock.calls[call]?.[1] as RequestInit | undefined
+  return JSON.parse(init?.body as string)
+}
 
 // Counts the changes the app is told about while a call runs.
 function watchChanges() {
@@ -111,5 +118,79 @@ describe('notifications api', () => {
     await expect(markAllNotificationsRead()).rejects.toBeInstanceOf(SessionExpiredError)
 
     expect(onChanged).not.toHaveBeenCalled()
+  })
+
+  describe('setNotificationReadAgain', () => {
+    const conflict = () => Response.json({ code: 'VERSION_MISMATCH' }, { status: 412 })
+
+    it('marks the notification with the version it has', async () => {
+      fetchMock.mockResolvedValue(Response.json(notification({ version: 2, readTime: 'x' })))
+      vi.stubGlobal('fetch', fetchMock)
+
+      await expect(
+        setNotificationReadAgain(notification({ version: 1 }), true),
+      ).resolves.toMatchObject({ version: 2 })
+
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(sentBody(0)).toEqual({
+        version: 1,
+        read: true,
+      })
+    })
+
+    it('reads it again after a 412 and applies the wanted state with the new version', async () => {
+      fetchMock
+        .mockResolvedValueOnce(conflict())
+        .mockResolvedValueOnce(Response.json(notification({ version: 5 })))
+        .mockResolvedValueOnce(Response.json(notification({ version: 6, readTime: 'x' })))
+      vi.stubGlobal('fetch', fetchMock)
+      const onChanged = watchChanges()
+
+      await expect(
+        setNotificationReadAgain(notification({ version: 1 }), true),
+      ).resolves.toMatchObject({ version: 6 })
+
+      expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+        '/api/notifications/1',
+        '/api/notifications/1',
+        '/api/notifications/1',
+      ])
+      expect(sentBody(2)).toEqual({
+        version: 5,
+        read: true,
+      })
+      expect(onChanged).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not send again when the notification already has the wanted state', async () => {
+      const already = notification({ version: 5, readTime: '2026-12-20T09:00:00Z' })
+      fetchMock.mockResolvedValueOnce(conflict()).mockResolvedValueOnce(Response.json(already))
+      vi.stubGlobal('fetch', fetchMock)
+      const onChanged = watchChanges()
+
+      await expect(setNotificationReadAgain(notification(), true)).resolves.toEqual(already)
+
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      // The list and the badge still hear about the change made elsewhere.
+      expect(onChanged).toHaveBeenCalledTimes(1)
+    })
+
+    it('throws a second 412, and any other failure at once', async () => {
+      fetchMock
+        .mockResolvedValueOnce(conflict())
+        .mockResolvedValueOnce(Response.json(notification({ version: 5 })))
+        .mockResolvedValueOnce(conflict())
+      vi.stubGlobal('fetch', fetchMock)
+      await expect(setNotificationReadAgain(notification(), true)).rejects.toMatchObject({
+        status: 412,
+      })
+
+      fetchMock.mockReset()
+      fetchMock.mockResolvedValue(new Response(null, { status: 404 }))
+      await expect(setNotificationReadAgain(notification(), true)).rejects.toMatchObject({
+        status: 404,
+      })
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
   })
 })
