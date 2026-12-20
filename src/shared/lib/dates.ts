@@ -5,6 +5,7 @@ import {
   addYears as addYearsTo,
   differenceInCalendarDays,
   format,
+  formatRelative,
   getISODay,
   getYear,
   isSameMonth as isSameMonthAs,
@@ -142,6 +143,52 @@ export function formatDate(iso: string, today: string): string {
   const date = parseISO(iso)
   const pattern = isSameYear(date, parseISO(today)) ? 'EEE d. MMM' : 'EEE d. MMM yyyy'
   return format(date, pattern, { locale: nb })
+}
+
+// date-fns knows yesterday, today and tomorrow (`formatRelative`) but writes them in its own style
+// ("i går kl. 09:32", weekday names within a week, "04.12.2026" beyond). This locale keeps the
+// day words and writes every other day the way `formatDate` does, so only the three words differ.
+// `suffix` is what follows the day (a date-fns pattern, such as " HH:mm").
+function relativeLocale(suffix: string) {
+  return {
+    ...nb,
+    formatRelative: (token: string, date: Date, baseDate: Date) => {
+      if (token === 'yesterday') return `'I går'${suffix}`
+      if (token === 'today') return `'I dag'${suffix}`
+      if (token === 'tomorrow') return `'I morgen'${suffix}`
+      return `${isSameYear(date, baseDate) ? 'EEE d. MMM' : 'EEE d. MMM yyyy'}${suffix}`
+    },
+  }
+}
+
+/**
+ * A moment as "I går", "I dag" or "I morgen" (Oslo days) when it falls on one of them, otherwise
+ * as `formatDate` writes the date, followed by the time of day (`HH:mm`, Oslo time) when
+ * `withTime` is set. It is `formatRelative` of date-fns with the app's wording; callers
+ * normally use `relativeDayLabel` or `formatInstant` (`times.ts`). `today` is a parameter, so
+ * callers and tests control the clock.
+ *
+ * @example
+ * formatRelativeOslo(new Date('2026-12-21T08:32:00Z'), '2026-12-20', true) // 'I morgen 09:32'
+ */
+export function formatRelativeOslo(moment: Date, today: string, withTime: boolean): string {
+  const base = new TZDate(`${today}T12:00:00`, OSLO_TIME_ZONE)
+  const oslo = new TZDate(moment, OSLO_TIME_ZONE)
+  return formatRelative(oslo, base, { locale: relativeLocale(withTime ? ' HH:mm' : '') })
+}
+
+/**
+ * A date as "I går", "I dag" or "I morgen" when it is one of those days, otherwise as
+ * `formatDate` writes it.
+ *
+ * @example
+ * relativeDayLabel('2026-11-23', '2026-11-23') // 'I dag'
+ * relativeDayLabel('2026-11-22', '2026-11-23') // 'I går'
+ * relativeDayLabel('2026-11-24', '2026-11-23') // 'I morgen'
+ * relativeDayLabel('2026-11-20', '2026-11-23') // 'fre 20. nov.'
+ */
+export function relativeDayLabel(iso: string, today: string): string {
+  return formatRelativeOslo(new TZDate(`${iso}T12:00:00`, OSLO_TIME_ZONE), today, false)
 }
 
 /**

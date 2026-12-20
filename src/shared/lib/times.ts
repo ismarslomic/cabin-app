@@ -1,6 +1,11 @@
 import { TZDate } from '@date-fns/tz'
 import { format, isValid, parse } from 'date-fns'
-import { formatDate, ISO_DATE_FORMAT, OSLO_TIME_ZONE } from '@/shared/lib/dates.ts'
+import {
+  formatDate,
+  formatRelativeOslo,
+  ISO_DATE_FORMAT,
+  OSLO_TIME_ZONE,
+} from '@/shared/lib/dates.ts'
 
 /** Times of day (`HH:mm`) as Oslo wall-clock time, and their UTC instants for the API. */
 
@@ -83,4 +88,19 @@ export function formatInstantRange(start: string, end: string, today: string): s
   const to = instantToOslo(end)
   if (from.date === to.date) return `${formatDate(from.date, today)} ${from.time}–${to.time}`
   return `${formatDate(from.date, today)} ${from.time} – ${formatDate(to.date, today)} ${to.time}`
+}
+
+/**
+ * A UTC instant as an Oslo day and time of day: "I går", "I dag" or "I morgen" for those days,
+ * otherwise the date as `formatDate` writes it, then `HH:mm`. This is how the app writes a date
+ * with a time.
+ *
+ * @example
+ * formatInstant('2026-12-20T08:32:00Z', '2026-12-20') // 'I dag 09:32'
+ * formatInstant('2026-12-19T08:32:00Z', '2026-12-20') // 'I går 09:32'
+ * formatInstant('2026-12-21T08:32:00Z', '2026-12-20') // 'I morgen 09:32'
+ * formatInstant('2026-12-04T08:32:00Z', '2026-12-20') // 'fre 4. des. 09:32'
+ */
+export function formatInstant(instant: string, today: string): string {
+  return formatRelativeOslo(new Date(instant), today, true)
 }
