@@ -165,7 +165,7 @@ describe('EditReservationPopup', () => {
 
       expect(screen.queryByText('Hurtigvalg')).not.toBeInTheDocument()
       expect(screen.queryByRole('link', { name: 'Kommende helg' })).not.toBeInTheDocument()
-      expect(screen.getByText('Opprettet av Kari Test man 1. juni kl. 11:15')).toBeInTheDocument()
+      expect(screen.getByText('Opprettet av Kari Test man 1. juni 11:15')).toBeInTheDocument()
     })
 
     it('shows who changed it last, below the delete button', async () => {
@@ -178,7 +178,7 @@ describe('EditReservationPopup', () => {
       renderPopup()
       await loaded()
 
-      const changed = screen.getByText('Endret av system tir 2. juni kl. 08:00')
+      const changed = screen.getByText('Endret av system tir 2. juni 08:00')
       const remove = screen.getByRole('link', { name: 'Slett reservasjon' })
       expect(
         remove.compareDocumentPosition(changed) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -190,7 +190,7 @@ describe('EditReservationPopup', () => {
       renderPopup()
       await loaded()
 
-      expect(screen.getByText('Opprettet av system man 1. juni kl. 11:15')).toBeInTheDocument()
+      expect(screen.getByText('Opprettet av system man 1. juni 11:15')).toBeInTheDocument()
     })
 
     it('shows an error with a retry when the reservation cannot be loaded', async () => {

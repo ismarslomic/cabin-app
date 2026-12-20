@@ -78,9 +78,31 @@ describe('formatInstantRange', () => {
     )
   })
 
+  it('writes the day word for yesterday, today and tomorrow', () => {
+    expect(formatInstantRange('2026-12-10T08:20:00Z', '2026-12-10T08:53:00Z', today)).toBe(
+      'I går 09:20–09:53',
+    )
+    expect(formatInstantRange('2026-12-11T08:20:00Z', '2026-12-11T08:53:00Z', today)).toBe(
+      'I dag 09:20–09:53',
+    )
+    expect(formatInstantRange('2026-12-12T08:20:00Z', '2026-12-12T08:53:00Z', today)).toBe(
+      'I morgen 09:20–09:53',
+    )
+  })
+
   it('writes both dates when the period crosses midnight in Oslo', () => {
     expect(formatInstantRange('2026-12-04T22:50:00Z', '2026-12-04T23:10:00Z', today)).toBe(
       'fre 4. des. 23:50 – lør 5. des. 00:10',
+    )
+    expect(formatInstantRange('2026-12-10T22:50:00Z', '2026-12-10T23:10:00Z', today)).toBe(
+      'I går 23:50 – i dag 00:10',
+    )
+  })
+
+  it('keeps Oslo days in the week the clocks change', () => {
+    // 01:00Z on 29 March: 23:50Z on the 28th is 00:50 on the 29th in Oslo, after midnight.
+    expect(formatInstantRange('2026-03-28T22:50:00Z', '2026-03-28T23:10:00Z', '2026-03-29')).toBe(
+      'I går 23:50 – i dag 00:10',
     )
   })
 
@@ -133,6 +155,13 @@ describe('formatInstant', () => {
 
   it('writes a day a week or more ahead as a date', () => {
     expect(formatInstant('2026-12-28T08:32:00Z', '2026-12-20')).toBe('man 28. des. 09:32')
+  })
+
+  it('writes the day word without a capital inside a sentence', () => {
+    const options = { inSentence: true }
+    expect(formatInstant('2026-12-20T08:32:00Z', '2026-12-20', options)).toBe('i dag 09:32')
+    expect(formatInstant('2026-12-19T08:32:00Z', '2026-12-20', options)).toBe('i går 09:32')
+    expect(formatInstant('2026-12-04T08:32:00Z', '2026-12-20', options)).toBe('fre 4. des. 09:32')
   })
 
   it('writes the year when it is not the current year', () => {

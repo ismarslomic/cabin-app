@@ -148,47 +148,68 @@ export function formatDate(iso: string, today: string): string {
 // date-fns knows yesterday, today and tomorrow (`formatRelative`) but writes them in its own style
 // ("i går kl. 09:32", weekday names within a week, "04.12.2026" beyond). This locale keeps the
 // day words and writes every other day the way `formatDate` does, so only the three words differ.
-// `suffix` is what follows the day (a date-fns pattern, such as " HH:mm").
-function relativeLocale(suffix: string) {
+// `suffix` is what follows the day (a date-fns pattern, such as " HH:mm"). The words start with a
+// capital only when they start the text; in a sentence ("Opprettet av Kari i dag 11:15") they do not.
+function relativeLocale(suffix: string, inSentence: boolean) {
+  const word = (text: string) => (inSentence ? text.toLowerCase() : text)
   return {
     ...nb,
     formatRelative: (token: string, date: Date, baseDate: Date) => {
-      if (token === 'yesterday') return `'I går'${suffix}`
-      if (token === 'today') return `'I dag'${suffix}`
-      if (token === 'tomorrow') return `'I morgen'${suffix}`
+      if (token === 'yesterday') return `'${word('I går')}'${suffix}`
+      if (token === 'today') return `'${word('I dag')}'${suffix}`
+      if (token === 'tomorrow') return `'${word('I morgen')}'${suffix}`
       return `${isSameYear(date, baseDate) ? 'EEE d. MMM' : 'EEE d. MMM yyyy'}${suffix}`
     },
   }
 }
 
+/** How a relative day is written: with the time of day, and as the first word or inside a text. */
+export interface RelativeOptions {
+  /** Follow the day with the time of day (`HH:mm`, Oslo time). */
+  withTime?: boolean
+  /** The day is not the first word of the text, so "I dag" is written "i dag". */
+  inSentence?: boolean
+}
+
 /**
  * A moment as "I går", "I dag" or "I morgen" (Oslo days) when it falls on one of them, otherwise
- * as `formatDate` writes the date, followed by the time of day (`HH:mm`, Oslo time) when
- * `withTime` is set. It is `formatRelative` of date-fns with the app's wording; callers
- * normally use `relativeDayLabel` or `formatInstant` (`times.ts`). `today` is a parameter, so
- * callers and tests control the clock.
+ * as `formatDate` writes the date, followed by the time of day (`HH:mm`, Oslo time) with
+ * `withTime`. The words start with a capital unless `inSentence` is set. It is `formatRelative`
+ * of date-fns with the app's wording; callers normally use `relativeDayLabel` or `formatInstant`
+ * (`times.ts`). `today` is a parameter, so callers and tests control the clock.
  *
  * @example
- * formatRelativeOslo(new Date('2026-12-21T08:32:00Z'), '2026-12-20', true) // 'I morgen 09:32'
+ * formatRelativeOslo(new Date('2026-12-21T08:32:00Z'), '2026-12-20', { withTime: true })
+ * // 'I morgen 09:32'
  */
-export function formatRelativeOslo(moment: Date, today: string, withTime: boolean): string {
+export function formatRelativeOslo(
+  moment: Date,
+  today: string,
+  { withTime = false, inSentence = false }: RelativeOptions = {},
+): string {
   const base = new TZDate(`${today}T12:00:00`, OSLO_TIME_ZONE)
   const oslo = new TZDate(moment, OSLO_TIME_ZONE)
-  return formatRelative(oslo, base, { locale: relativeLocale(withTime ? ' HH:mm' : '') })
+  const locale = relativeLocale(withTime ? ' HH:mm' : '', inSentence)
+  return formatRelative(oslo, base, { locale })
 }
 
 /**
  * A date as "I går", "I dag" or "I morgen" when it is one of those days, otherwise as
- * `formatDate` writes it.
+ * `formatDate` writes it. The words start with a capital unless `inSentence` is set.
  *
  * @example
  * relativeDayLabel('2026-11-23', '2026-11-23') // 'I dag'
+ * relativeDayLabel('2026-11-23', '2026-11-23', { inSentence: true }) // 'i dag'
  * relativeDayLabel('2026-11-22', '2026-11-23') // 'I går'
  * relativeDayLabel('2026-11-24', '2026-11-23') // 'I morgen'
  * relativeDayLabel('2026-11-20', '2026-11-23') // 'fre 20. nov.'
  */
-export function relativeDayLabel(iso: string, today: string): string {
-  return formatRelativeOslo(new TZDate(`${iso}T12:00:00`, OSLO_TIME_ZONE), today, false)
+export function relativeDayLabel(
+  iso: string,
+  today: string,
+  options: Pick<RelativeOptions, 'inSentence'> = {},
+): string {
+  return formatRelativeOslo(new TZDate(`${iso}T12:00:00`, OSLO_TIME_ZONE), today, options)
 }
 
 /**

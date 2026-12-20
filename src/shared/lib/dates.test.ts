@@ -173,6 +173,11 @@ describe('relativeDayLabel', () => {
     expect(relativeDayLabel('2027-01-01', '2026-12-31')).toBe('I morgen')
   })
 
+  it('writes the words without a capital inside a sentence', () => {
+    expect(relativeDayLabel('2026-11-23', '2026-11-23', { inSentence: true })).toBe('i dag')
+    expect(relativeDayLabel('2026-11-20', '2026-11-23', { inSentence: true })).toBe('fre 20. nov.')
+  })
+
   it('writes every other day as formatDate does', () => {
     expect(relativeDayLabel('2026-11-20', '2026-11-23')).toBe('fre 20. nov.')
     expect(relativeDayLabel('2026-11-25', '2026-11-23')).toBe('ons 25. nov.')
@@ -182,12 +187,27 @@ describe('relativeDayLabel', () => {
 })
 
 describe('formatRelativeOslo', () => {
-  it('adds the Oslo time only when asked', () => {
-    const moment = new Date('2026-12-21T08:32:00Z')
-    expect(formatRelativeOslo(moment, '2026-12-20', true)).toBe('I morgen 09:32')
-    expect(formatRelativeOslo(moment, '2026-12-20', false)).toBe('I morgen')
-    expect(formatRelativeOslo(new Date('2026-12-04T08:32:00Z'), '2026-12-20', false)).toBe(
+  it('writes the day words without a capital inside a sentence', () => {
+    const options = { inSentence: true }
+    expect(formatRelativeOslo(new Date('2026-12-20T08:32:00Z'), '2026-12-20', options)).toBe(
+      'i dag',
+    )
+    expect(formatRelativeOslo(new Date('2026-12-19T08:32:00Z'), '2026-12-20', options)).toBe(
+      'i går',
+    )
+    expect(formatRelativeOslo(new Date('2026-12-21T08:32:00Z'), '2026-12-20', options)).toBe(
+      'i morgen',
+    )
+    // Other days are written the same either way.
+    expect(formatRelativeOslo(new Date('2026-12-04T08:32:00Z'), '2026-12-20', options)).toBe(
       'fre 4. des.',
     )
+  })
+
+  it('adds the Oslo time only when asked', () => {
+    const moment = new Date('2026-12-21T08:32:00Z')
+    expect(formatRelativeOslo(moment, '2026-12-20', { withTime: true })).toBe('I morgen 09:32')
+    expect(formatRelativeOslo(moment, '2026-12-20')).toBe('I morgen')
+    expect(formatRelativeOslo(new Date('2026-12-04T08:32:00Z'), '2026-12-20')).toBe('fre 4. des.')
   })
 })
