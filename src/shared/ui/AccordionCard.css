@@ -1,0 +1,43 @@
+.accordion-card {
+  padding: 0;
+}
+
+.accordion-card-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  cursor: pointer;
+}
+
+.accordion-card-heading {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.accordion-card-subtitle {
+  color: var(--cabin-muted);
+  font-size: 14px;
+}
+
+/* The title is as big as the other titles of the page (a list item title is 17px), not the 14px
+   the block gives. */
+.accordion-card-title {
+  font-size: 17px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.accordion-card-chevron {
+  color: var(--cabin-muted);
+  transition: transform 0.2s;
+}
+
+/* Child by child, so only the chevron of the item that is open turns, not that of a card inside it. */
+.accordion-item-opened > .accordion-item-toggle > .accordion-card-header > .accordion-card-chevron {
+  transform: rotate(180deg);
+}
