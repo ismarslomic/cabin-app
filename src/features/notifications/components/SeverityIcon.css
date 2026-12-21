@@ -1,0 +1,15 @@
+.notification-severity-INFO {
+  color: var(--f7-theme-color);
+}
+
+.notification-severity-WARN {
+  color: var(--cabin-warning);
+}
+
+.notification-severity-ERROR {
+  color: var(--cabin-danger);
+}
+
+.notification-severity-resolved {
+  color: var(--cabin-muted);
+}

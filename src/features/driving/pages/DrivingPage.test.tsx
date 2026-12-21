@@ -354,7 +354,10 @@ describe('DrivingPage', () => {
       await open(user)
 
       const icon = (title: string) =>
-        screen.getByText(title).closest('.accordion-item')?.querySelector('.trip-group-title svg')
+        screen
+          .getByText(title)
+          .closest('.accordion-item')
+          ?.querySelector('.accordion-card-title svg')
       expect(icon('Til hytta')).not.toBeNull()
       expect(icon('Hjem fra hytta')).not.toBeNull()
       expect(icon('På hytta')).toBeNull()
@@ -444,7 +447,7 @@ describe('DrivingPage', () => {
         expect(group(title)).not.toHaveClass('accordion-item-opened')
       }
       const subtitle = (title: string) =>
-        (group(title) as HTMLElement).querySelector('.trip-group-route')?.textContent
+        (group(title) as HTMLElement).querySelector('.accordion-card-subtitle')?.textContent
       expect(subtitle('Til hytta')).toBe('Oslo 08:00 → Lillehammer 10:00')
       expect(subtitle('Hjem fra hytta')).toBe('Lillehammer 12:00 → Oslo 14:00')
       // The cabin group has no cities or times: the distance under the title, the trips at the end.
@@ -498,7 +501,7 @@ describe('DrivingPage', () => {
       const user = await openDriving()
       await open(user)
 
-      expect(document.querySelector('.trip-group-route')?.textContent).toBe(
+      expect(document.querySelector('.accordion-card-subtitle')?.textContent).toBe(
         '08:00 → Lillehammer 10:00',
       )
     })

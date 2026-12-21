@@ -14,6 +14,8 @@ import {
   monthWindow,
   nightsBetween,
   nightsLabel,
+  formatRelativeOslo,
+  relativeDayLabel,
   toIsoDate,
   todayInOslo,
 } from '@/shared/lib/dates.ts'
@@ -155,5 +157,57 @@ describe('isSameMonth', () => {
     expect(isSameMonth('2026-12-01', '2026-12-31')).toBe(true)
     expect(isSameMonth('2026-11-30', '2026-12-01')).toBe(false)
     expect(isSameMonth('2026-12-15', '2027-12-15')).toBe(false)
+  })
+})
+
+describe('relativeDayLabel', () => {
+  it('writes yesterday, today and tomorrow as words', () => {
+    expect(relativeDayLabel('2026-11-23', '2026-11-23')).toBe('I dag')
+    expect(relativeDayLabel('2026-11-22', '2026-11-23')).toBe('I går')
+    expect(relativeDayLabel('2026-11-24', '2026-11-23')).toBe('I morgen')
+  })
+
+  it('finds yesterday and tomorrow across a month and a year boundary', () => {
+    expect(relativeDayLabel('2026-10-31', '2026-11-01')).toBe('I går')
+    expect(relativeDayLabel('2025-12-31', '2026-01-01')).toBe('I går')
+    expect(relativeDayLabel('2027-01-01', '2026-12-31')).toBe('I morgen')
+  })
+
+  it('writes the words without a capital inside a sentence', () => {
+    expect(relativeDayLabel('2026-11-23', '2026-11-23', { inSentence: true })).toBe('i dag')
+    expect(relativeDayLabel('2026-11-20', '2026-11-23', { inSentence: true })).toBe('fre 20. nov.')
+  })
+
+  it('writes every other day as formatDate does', () => {
+    expect(relativeDayLabel('2026-11-20', '2026-11-23')).toBe('fre 20. nov.')
+    expect(relativeDayLabel('2026-11-25', '2026-11-23')).toBe('ons 25. nov.')
+    expect(relativeDayLabel('2026-11-01', '2026-11-23')).toBe('søn 1. nov.')
+    expect(relativeDayLabel('2025-12-31', '2026-11-23')).toBe('ons 31. des. 2025')
+  })
+})
+
+describe('formatRelativeOslo', () => {
+  it('writes the day words without a capital inside a sentence', () => {
+    const options = { inSentence: true }
+    expect(formatRelativeOslo(new Date('2026-12-20T08:32:00Z'), '2026-12-20', options)).toBe(
+      'i dag',
+    )
+    expect(formatRelativeOslo(new Date('2026-12-19T08:32:00Z'), '2026-12-20', options)).toBe(
+      'i går',
+    )
+    expect(formatRelativeOslo(new Date('2026-12-21T08:32:00Z'), '2026-12-20', options)).toBe(
+      'i morgen',
+    )
+    // Other days are written the same either way.
+    expect(formatRelativeOslo(new Date('2026-12-04T08:32:00Z'), '2026-12-20', options)).toBe(
+      'fre 4. des.',
+    )
+  })
+
+  it('adds the Oslo time only when asked', () => {
+    const moment = new Date('2026-12-21T08:32:00Z')
+    expect(formatRelativeOslo(moment, '2026-12-20', { withTime: true })).toBe('I morgen 09:32')
+    expect(formatRelativeOslo(moment, '2026-12-20')).toBe('I morgen')
+    expect(formatRelativeOslo(new Date('2026-12-04T08:32:00Z'), '2026-12-20')).toBe('fre 4. des.')
   })
 })

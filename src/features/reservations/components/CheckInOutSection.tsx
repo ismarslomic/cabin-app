@@ -2,8 +2,7 @@ import '@/features/reservations/components/CheckInOutSection.css'
 import { BlockTitle, List, ListItem } from 'framework7-react'
 import { CalendarDays, Car, Radio, type LucideIcon } from 'lucide-react'
 import { checkSourceText } from '@/features/reservations/lib/reservation-info.ts'
-import { formatDate } from '@/shared/lib/dates.ts'
-import { instantToOslo } from '@/shared/lib/times.ts'
+import { formatInstant } from '@/shared/lib/times.ts'
 
 interface CheckEvent {
   time: string
@@ -29,15 +28,12 @@ const SOURCE_ICONS: Partial<Record<string, LucideIcon>> = {
 // One registered event: the label, and on the right the Oslo day and time with what registered it
 // under them.
 function renderEvent(title: string, event: CheckEvent, today: string) {
-  const { date, time } = instantToOslo(event.time)
   const SourceIcon = SOURCE_ICONS[event.sourceName]
   const sourceText = checkSourceText(event.sourceName)
   return (
     <ListItem title={title}>
       <span slot="after" className="check-event">
-        <span>
-          {formatDate(date, today)} {time}
-        </span>
+        <span>{formatInstant(event.time, today)}</span>
         {sourceText && (
           <span className="check-event-source">
             {SourceIcon && <SourceIcon size={16} aria-hidden="true" />}

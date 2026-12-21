@@ -31,6 +31,16 @@ describe('CheckInOutSection', () => {
     expect(screen.getByText('tir 1. des. 12:48')).toBeInTheDocument()
   })
 
+  it('writes yesterday and today as day words', async () => {
+    renderSection({
+      checkIn: { time: '2026-12-05T15:12:00Z', sourceName: 'CHECK_IN_SENSOR' },
+      checkOut: { time: '2026-12-06T11:48:00Z', sourceName: 'VEHICLE_TRIP' },
+    })
+
+    expect(await screen.findByText('I går 16:12')).toBeInTheDocument()
+    expect(screen.getByText('I dag 12:48')).toBeInTheDocument()
+  })
+
   it('shows only the check-in when there is no check-out yet', async () => {
     renderSection({ checkIn: { ...checkIn, sourceName: 'CALENDAR_EVENT' } })
 

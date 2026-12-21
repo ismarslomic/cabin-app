@@ -43,21 +43,35 @@ describe('deleteChangesStatistics', () => {
 describe('auditTexts', () => {
   it('names the guest and writes the Oslo date and time', () => {
     expect(auditTexts(reservation(), guests, '2026-11-23')).toEqual([
-      'Opprettet av Kari Nordmann man 1. juni kl. 11:15',
+      'Opprettet av Kari Nordmann man 1. juni 11:15',
     ])
   })
 
   it('uses the Oslo date, not the UTC date, late in the evening', () => {
     const late = reservation({ createdTime: '2026-05-31T22:30:00Z' })
     expect(auditTexts(late, guests, '2026-11-23')).toEqual([
-      'Opprettet av Kari Nordmann man 1. juni kl. 00:30',
+      'Opprettet av Kari Nordmann man 1. juni 00:30',
     ])
   })
 
   it('shows the raw value when it is not a guest', () => {
     expect(auditTexts(reservation({ createdBy: 'system' }), guests, '2026-11-23')[0]).toBe(
-      'Opprettet av system man 1. juni kl. 11:15',
+      'Opprettet av system man 1. juni 11:15',
     )
+  })
+
+  it('writes yesterday and today as words', () => {
+    expect(auditTexts(reservation(), guests, '2026-06-02')[0]).toBe(
+      'Opprettet av Kari Nordmann i går 11:15',
+    )
+    expect(auditTexts(reservation(), guests, '2026-06-01')[0]).toBe(
+      'Opprettet av Kari Nordmann i dag 11:15',
+    )
+  })
+
+  it('writes the day word on the change line too', () => {
+    const changed = reservation({ updatedTime: '2026-06-02T06:00:00Z', updatedBy: 'kari' })
+    expect(auditTexts(changed, guests, '2026-06-02')[1]).toBe('Endret av Kari Nordmann i dag 08:00')
   })
 
   it('writes the year when it is not the current one', () => {
@@ -67,8 +81,8 @@ describe('auditTexts', () => {
   it('adds who changed it and when', () => {
     const changed = reservation({ updatedTime: '2026-06-02T06:00:00Z', updatedBy: 'kari' })
     expect(auditTexts(changed, guests, '2026-11-23')).toEqual([
-      'Opprettet av Kari Nordmann man 1. juni kl. 11:15',
-      'Endret av Kari Nordmann tir 2. juni kl. 08:00',
+      'Opprettet av Kari Nordmann man 1. juni 11:15',
+      'Endret av Kari Nordmann tir 2. juni 08:00',
     ])
   })
 

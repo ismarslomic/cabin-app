@@ -1,0 +1,19 @@
+/* The inside of the technical details, under the header of the accordion: space, no divider. */
+.notification-error {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 16px 14px;
+}
+
+.notification-error-label {
+  color: var(--cabin-muted);
+  font-size: 14px;
+}
+
+.notification-error-message {
+  margin: 0;
+  font-size: 15px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

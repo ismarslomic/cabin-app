@@ -37,21 +37,23 @@ function showNoAccessAlert(onDismissed?: () => void) {
   f7.dialog.alert(NO_ACCESS_TEXT, dismissed).on('closed', dismissed)
 }
 
-// One network toast at a time, however many requests fail at once (two screens that reload on the
-// same change, for example).
-let networkToastOpen = false
+// One failure toast per text at a time, however many requests fail at once (two screens that
+// reload on the same change, for example).
+const openToasts = new Set<string>()
 
-function showNetworkToast() {
-  if (networkToastOpen) return
-  networkToastOpen = true
-  const toast = f7.toast.create({
-    text: NETWORK_TEXT,
-    position: 'top',
-    closeTimeout: 5000,
-    closeButton: true,
-  })
+/**
+ * A transient failure of something the user started, as a toast at the top (README "User feedback
+ * and errors"). The same text is never shown twice at once.
+ *
+ * @example
+ * showFailureToast('Kunne ikke markere varslene som lest. Prøv igjen.')
+ */
+export function showFailureToast(text: string): void {
+  if (openToasts.has(text)) return
+  openToasts.add(text)
+  const toast = f7.toast.create({ text, position: 'top', closeTimeout: 5000, closeButton: true })
   toast.on('closed', () => {
-    networkToastOpen = false
+    openToasts.delete(text)
   })
   toast.open()
 }
@@ -59,7 +61,7 @@ function showNetworkToast() {
 /** For tests: forget an alert or a toast that is still open. */
 export function resetFailureFeedback(): void {
   pendingAlert = undefined
-  networkToastOpen = false
+  openToasts.clear()
 }
 
 /**
@@ -85,7 +87,7 @@ export function handleCommonFailure(
       return true
     case 'network':
       if (!networkToast) return false
-      showNetworkToast()
+      showFailureToast(NETWORK_TEXT)
       return true
     case 'api':
       return false

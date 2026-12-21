@@ -1,0 +1,26 @@
+/* Announced to screen readers only. */
+.notifications-skeleton-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Same size as the severity icon it stands in for. */
+.notification-skeleton-icon {
+  display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+
+/* Same height as the "Marker som lest" button it stands in for. A wide bar would draw the eye more
+   than the content, so it neither shimmers nor has the full contrast of the text blocks. */
+.notification-skeleton-button {
+  opacity: 0.45;
+  display: block;
+  height: var(--f7-button-height);
+  border-radius: 999px;
+}

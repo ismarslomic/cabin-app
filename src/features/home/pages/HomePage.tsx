@@ -1,4 +1,4 @@
-import { BlockTitle, Navbar, NavTitle } from 'framework7-react'
+import { BlockTitle, Navbar, NavRight, NavTitle } from 'framework7-react'
 import { useState } from 'react'
 import { useHomeStats } from '@/features/home/api/useHomeStats.ts'
 import EmptyReservations from '@/features/home/components/EmptyReservations.tsx'
@@ -8,7 +8,8 @@ import HomeLogo from '@/features/home/components/HomeLogo.tsx'
 import ReserveButton from '@/features/home/components/ReserveButton.tsx'
 import YearStats from '@/features/home/components/YearStats.tsx'
 import { pickHero } from '@/features/home/components/heroes.ts'
-import { ProfileNavRight } from '@/features/profile/index.ts'
+import { NotificationBell, useUnreadBadge } from '@/features/notifications/index.ts'
+import { ProfileNavLink } from '@/features/profile/index.ts'
 import {
   currentStatusText,
   EditReservationPopup,
@@ -25,6 +26,7 @@ export default function HomePage() {
   // A random photo per app launch; pulling down to refresh picks another one.
   const [hero, setHero] = useState(() => pickHero())
   const { state, reload } = useHomeStats()
+  const { reload: reloadBadge } = useUnreadBadge()
   const [reserving, setReserving] = useState(false)
   const openReservation = () => {
     setReserving(true)
@@ -36,7 +38,7 @@ export default function HomePage() {
       name="home"
       onRefresh={async () => {
         setHero((current) => pickHero(Math.random, current))
-        await reload()
+        await Promise.all([reload(), reloadBadge()])
       }}
     >
       <Navbar large transparent>
@@ -45,7 +47,10 @@ export default function HomePage() {
         <div slot="title-large">
           <HomeLogo />
         </div>
-        <ProfileNavRight />
+        <NavRight>
+          <NotificationBell />
+          <ProfileNavLink />
+        </NavRight>
       </Navbar>
       <HomeHero hero={hero} />
       {state.status === 'loading' && <HomeSkeleton />}

@@ -11,6 +11,7 @@ import {
   NETWORK_TEXT,
   NO_ACCESS_TEXT,
   resetFailureFeedback,
+  showFailureToast,
 } from '@/shared/ui/failure-feedback.ts'
 import { renderWithF7 } from '@/test/render-f7.tsx'
 
@@ -84,6 +85,17 @@ describe('handleCommonFailure', () => {
     handleCommonFailure({ kind: 'network' }, { networkToast: true })
 
     expect(await screen.findAllByText(NETWORK_TEXT)).toHaveLength(1)
+  })
+
+  it('shows a failure toast with the given text, once at a time', async () => {
+    await startApp()
+
+    showFailureToast('Noe gikk galt')
+    showFailureToast('Noe gikk galt')
+    showFailureToast('Noe annet gikk galt')
+
+    expect(await screen.findAllByText('Noe gikk galt')).toHaveLength(1)
+    expect(screen.getByText('Noe annet gikk galt')).toBeInTheDocument()
   })
 
   it('leaves a network failure to the caller by default', () => {

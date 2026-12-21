@@ -338,7 +338,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/issues": {
+    "/api/notifications": {
         parameters: {
             query?: never;
             header?: never;
@@ -346,10 +346,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List issues
-         * @description Admin only. The operational problems that the application reported, with the latest occurrence first (lastOccurredTime, then id, both descending). A problem is one issue that counts its occurrences, and a resolved problem that comes back becomes OPEN and unread again. Resolved issues are deleted 30 days after they were resolved or read, whichever is later. The service user gets 403. Errors are JSON with a code and a message.
+         * List the notifications of the caller
+         * @description The notifications that the caller is a recipient of, with the latest occurrence first (lastOccurredTime, then id, both descending). Every role may call it. The recipients are fixed when a notification is created: a TECHNICAL notification (an operational problem) reaches the admins only. A problem is one notification that counts its occurrences, and a resolved problem that comes back becomes OPEN and unread again. readTime and version are the caller's own. For a FUNCTIONAL notification status is always OPEN, occurrenceCount 1 and causeType null. A resolved TECHNICAL notification is deleted 30 days after it was resolved, a FUNCTIONAL one 30 days after it was created. The service user gets 403. Errors are JSON with a code and a message.
          */
-        get: operations["listIssues"];
+        get: operations["listNotifications"];
         put?: never;
         post?: never;
         delete?: never;
@@ -358,7 +358,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/issues/unread-count": {
+    "/api/notifications/unread-count": {
         parameters: {
             query?: never;
             header?: never;
@@ -366,10 +366,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Count unread issues
-         * @description Admin only. The number of issues that are not resolved and not read, for a badge in the application. A resolved issue is not counted, even when it is unread. The service user gets 403.
+         * Count the unread notifications of the caller
+         * @description The number of notifications of the caller that are not resolved and not read, for a badge in the application. A resolved notification is not counted, even when it is unread, so the number can be lower than the unread notifications in the list. The service user gets 403.
          */
-        get: operations["countUnreadIssues"];
+        get: operations["countUnreadNotifications"];
         put?: never;
         post?: never;
         delete?: never;
@@ -378,7 +378,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/issues/{id}": {
+    "/api/notifications/mark-all-read": {
         parameters: {
             query?: never;
             header?: never;
@@ -386,11 +386,55 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        put?: never;
         /**
-         * Mark an issue as read or unread
-         * @description Admin only. A full replace: the body must carry the version the client read and read. Marking an issue the way it already is changes nothing and keeps the version. Any issue can be marked, also a resolved one. Errors are JSON with a code and a message.
+         * Mark all notifications of the caller as read
+         * @description Marks every unread notification of the caller as read, resolved ones too, and answers how many changed. It has no body and no version: it is an idempotent bulk action, a deliberate exception to the PUT with version rule of the other write routes. count is the number of notifications that changed, not the badge: it also counts resolved notifications, which GET /api/notifications/unread-count leaves out, so it can be higher than the badge. Afterwards the unread count is 0. A second call changes nothing and answers 0. The service user gets 403.
          */
-        put: operations["updateIssue"];
+        post: operations["markAllNotificationsRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one notification of the caller
+         * @description One notification the caller is a recipient of, for a direct link to it, for instance from a push notification. It has the same properties as in GET /api/notifications, and readTime and version are the caller's own. Any notification of the caller can be fetched, also a resolved or a read one. A notification that does not exist, or that the caller is not a recipient of, is 404, so a user cannot tell the two apart. The service user gets 403. Errors are JSON with a code and a message.
+         */
+        get: operations["getNotification"];
+        /**
+         * Mark a notification as read or unread
+         * @description A full replace of the caller's read state: the body must carry the version the client read and read. The version is the one of the caller's own read state. Marking a notification the way it already is changes nothing and keeps the version. Any notification of the caller can be marked, also a resolved one. A notification that does not exist, or that the caller is not a recipient of, is 404. Errors are JSON with a code and a message.
+         */
+        put: operations["updateNotification"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stats/ski-rides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Drop height of the family per day, week and season
+         * @description Admin, family user and the service user (the smart mirror). The vertical drop in metres of the family members that skied in the window, per day, with the total of every ISO week and every season that has a day in the window (the totals count the whole week or season, also outside the window). Every day, week and season lists the members sorted by position among the family (highest drop height first, equal values share a position). Every season entry also compares dropHeight, skiDays and position with the previous winter season (the season number minus 2) as current, previous and diff (current minus previous). The data comes from the ski resort app and is stored per resort date, with no time zone conversion. A family member who did not ski in the window is not listed. Errors are JSON with a code and a message.
+         */
+        get: operations["getSkiRideStats"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2588,54 +2632,81 @@ export interface components {
             /** @description Age group breakdown of all registered guests, using current age at time of the request. */
             ageGroups: components["schemas"]["AgeGroup"][];
         };
-        /** IssueResponse */
-        IssueResponse: {
+        /**
+         * NotificationTarget
+         * @description Where the client can take the user, or null when no navigation target is available, for example when the notification is about the system as a whole (a failed login). Derived from the code and the key, so the client need not parse the key. The resource may be deleted by now.
+         * @example {
+         *       "type": "VEHICLE_TRIPS",
+         *       "id": "1767225600000"
+         *     }
+         */
+        NotificationTarget: {
             /**
-             * @description Identifier of the issue. Use it in PUT /api/issues/{id}.
+             * @description The kind of resource. The client maps it to its own route. VEHICLE_TRIPS and RESERVATIONS always come with an id (a specific trip or reservation). SKI_RIDE_STATS is the ski statistics page and never has an id.
+             * @example VEHICLE_TRIPS
+             * @enum {string}
+             */
+            type: "VEHICLE_TRIPS" | "RESERVATIONS" | "SKI_RIDE_STATS";
+            /**
+             * @description Identifier of the trip or reservation. Set for VEHICLE_TRIPS and RESERVATIONS, null for SKI_RIDE_STATS, which has no specific resource. The resource may have been deleted since the notification was created, so the client must handle a missing one.
+             * @example 1767225600000
+             */
+            id?: string | null;
+        } | null;
+        /** NotificationResponse */
+        NotificationResponse: {
+            /**
+             * @description Identifier of the notification. Use it in PUT /api/notifications/{id}.
              * @example 42
              */
             id: number;
             /**
-             * @description Stable code of the problem, for example JLR_APPROVAL_REQUIRED, JLR_AUTH_FAILED, JLR_REQUEST_FAILED, PLACE_LOOKUP_FAILED, PLACE_MISSING, FETCH_FAILED, CALENDAR_PUSH_FAILED, CALENDAR_EVENT_LOST, CALENDAR_EVENT_NOT_CREATABLE, CALENDAR_OUTBOX_STUCK, SENSOR_FETCH_FAILED or CHECK_IN_OUT_FAILED. Clients map it to their own texts.
+             * @description TECHNICAL for an operational problem, which only admins get, or FUNCTIONAL for a message to people.
+             * @example TECHNICAL
+             * @enum {string}
+             */
+            category: "TECHNICAL" | "FUNCTIONAL";
+            /**
+             * @description Stable code of the notification, for example JLR_APPROVAL_REQUIRED, JLR_AUTH_FAILED, JLR_REQUEST_FAILED, PLACE_LOOKUP_FAILED, PLACE_MISSING, FETCH_FAILED, CALENDAR_PUSH_FAILED, CALENDAR_EVENT_LOST, CALENDAR_EVENT_NOT_CREATABLE, CALENDAR_OUTBOX_STUCK, SENSOR_FETCH_FAILED, CHECK_IN_OUT_FAILED, SKI_RIDE_STATS_AUTH_FAILED, SKI_RIDE_STATS_REQUEST_FAILED, SKI_RIDE_STATS_FETCH_FAILED, SKI_RIDE_STATS_SEASONS_FAILED or, for a FUNCTIONAL notification, SKI_RIDE_STATS_NEW. Clients map it to their own texts.
              * @example PLACE_MISSING
              * @enum {string}
              */
-            code: "JLR_APPROVAL_REQUIRED" | "JLR_AUTH_FAILED" | "JLR_REQUEST_FAILED" | "PLACE_LOOKUP_FAILED" | "PLACE_MISSING" | "FETCH_FAILED" | "CALENDAR_PUSH_FAILED" | "CALENDAR_EVENT_LOST" | "CALENDAR_EVENT_NOT_CREATABLE" | "CALENDAR_OUTBOX_STUCK" | "SENSOR_FETCH_FAILED" | "CHECK_IN_OUT_FAILED";
+            code: "JLR_APPROVAL_REQUIRED" | "JLR_AUTH_FAILED" | "JLR_REQUEST_FAILED" | "PLACE_LOOKUP_FAILED" | "PLACE_MISSING" | "FETCH_FAILED" | "CALENDAR_PUSH_FAILED" | "CALENDAR_EVENT_LOST" | "CALENDAR_EVENT_NOT_CREATABLE" | "CALENDAR_OUTBOX_STUCK" | "SENSOR_FETCH_FAILED" | "CHECK_IN_OUT_FAILED" | "SKI_RIDE_STATS_AUTH_FAILED" | "SKI_RIDE_STATS_REQUEST_FAILED" | "SKI_RIDE_STATS_FETCH_FAILED" | "SKI_RIDE_STATS_SEASONS_FAILED" | "SKI_RIDE_STATS_NEW";
             /**
-             * @description What the problem is about, unique together with the code: for example PLACE_MISSING:<tripId> or a reservation id. Use it to link to the object.
+             * @description Identifies what the notification is about. Together with code it uniquely identifies a notification, which is how repeats are deduplicated. Clients should use the target property for navigation and must not rely on the internal format of the key.
              * @example PLACE_MISSING:1767225600000
              */
             key: string;
             /**
-             * @description The severity of the code: WARN or ERROR.
+             * @description The severity of the code: INFO (a functional message), WARN or ERROR.
              * @example WARN
              * @enum {string}
              */
-            severity: "WARN" | "ERROR";
+            severity: "INFO" | "WARN" | "ERROR";
             /**
-             * @description OPEN while the problem is there (or came back), RESOLVED when the code that reported it saw it was gone.
+             * @description OPEN while the problem is there (or came back), RESOLVED when the code that reported it saw it was gone. Always OPEN for a FUNCTIONAL notification.
              * @example OPEN
              * @enum {string}
              */
             status: "OPEN" | "RESOLVED";
             /**
-             * @description English description of the latest occurrence. Never holds a response body, a URL, a token or a key. The one exception is the JLR device login, which holds the approval link and code.
-             * @example The trip 1767225600000 has no start city
+             * @description Norwegian description of the latest occurrence. Never holds a response body, a URL, a token or a key. The one exception is the JLR device login, which holds the approval link and code.
+             * @example Turen 1767225600000 mangler startby
              */
             message: string;
             /**
-             * @description The type of the exception behind the latest occurrence, or null if there was none.
+             * @description The type of the exception behind the latest occurrence, or null if there was none. Always null for a FUNCTIONAL notification.
              * @example JlrRequestException
              */
             causeType?: string | null;
             /**
-             * @description How many times the problem has been reported, since it was first reported.
+             * @description How many times the problem has been reported, since it was first reported. Always 1 for a FUNCTIONAL notification.
              * @example 3
              */
             occurrenceCount: number;
             /**
              * Format: date-time
-             * @description When the problem was first reported (UTC).
+             * @description When the notification was first created (UTC).
              * @example 2026-07-10T16:00:00Z
              */
             firstOccurredTime: string;
@@ -2652,18 +2723,14 @@ export interface components {
              */
             resolvedTime?: string | null;
             /**
-             * @description True when an admin has marked the issue as read, false when it is unread. Same as readTime being set. It is independent of status: a RESOLVED issue can be unread, but only OPEN unread issues are counted by GET /api/issues/unread-count.
-             * @example true
-             */
-            read: boolean;
-            /**
              * Format: date-time
-             * @description When an admin marked the issue as read (UTC), or null if it is unread.
+             * @description When the caller marked the notification as read (UTC), or null if it is unread. It is independent of status: a RESOLVED notification can be unread, but only OPEN unread ones are counted by GET /api/notifications/unread-count.
              * @example 2026-07-10T19:00:00Z
              */
             readTime?: string | null;
+            target?: components["schemas"]["NotificationTarget"];
             /**
-             * @description The version of the issue. Send it back unchanged in PUT /api/issues/{id}, an outdated version gives 412.
+             * @description The version of the caller's read state. Send it back unchanged in PUT /api/notifications/{id}, an outdated version gives 412.
              * @example 2
              */
             version: number;
@@ -2671,23 +2738,305 @@ export interface components {
         /** UnreadCountResponse */
         UnreadCountResponse: {
             /**
-             * @description The number of issues that are not resolved and not read.
+             * @description The number of notifications of the caller that are not resolved and not read.
              * @example 2
              */
             count: number;
         };
-        /** IssueUpdate */
-        IssueUpdate: {
+        /** MarkAllReadResponse */
+        MarkAllReadResponse: {
             /**
-             * @description The version of the issue that the client read, from GET /api/issues. An outdated version gives 412.
+             * @description The number of notifications that were unread and are now marked as read, resolved ones included. It is not the unread count of the badge, which leaves resolved notifications out: after the call that count is 0.
+             * @example 3
+             */
+            count: number;
+        };
+        /** NotificationUpdate */
+        NotificationUpdate: {
+            /**
+             * @description The version of the caller's read state that the client read, from GET /api/notifications. An outdated version gives 412.
              * @example 2
              */
             version: number;
             /**
-             * @description True marks the issue as read, false marks it as unread.
+             * @description True marks the notification as read, false marks it as unread.
              * @example true
              */
             read: boolean;
+        };
+        /** SkiRideStatsEntryResponse */
+        SkiRideStatsEntryResponse: {
+            /**
+             * @description Identifier of the guest, the same as guestId in GET /api/guests.
+             * @example ola.nordmann
+             */
+            guestId: string;
+            /**
+             * @description First name of the guest.
+             * @example Ola
+             */
+            firstName: string;
+            /**
+             * @description Last name of the guest.
+             * @example Nordmann
+             */
+            lastName: string;
+            /**
+             * @description Vertical drop in metres of the guest in the period (a day, a week or a season).
+             * @example 3682
+             */
+            dropHeight: number;
+            /**
+             * @description Position of the guest among the family members that skied in the same period, by drop height, highest first, starting at 1. Equal values share a position and the next one is skipped (1, 1, 3). It is computed from the stored days, not the position in the ski resort app, which also ranks friends.
+             * @example 1
+             */
+            position: number;
+        };
+        /** SkiRideStatsDayResponse */
+        SkiRideStatsDayResponse: {
+            /**
+             * Format: date
+             * @description The resort date, yyyy-MM-dd, as the ski resort app gives it, with no conversion.
+             * @example 2026-12-05
+             */
+            date: string;
+            /** @description The members that skied that day, sorted by position, then first name. */
+            entries: components["schemas"]["SkiRideStatsEntryResponse"][];
+        };
+        /**
+         * SkiRideBestDay
+         * @description The ski day with the highest drop height of a guest in a week or a season (the earliest of equal days). The property is null when the guest has no ski day.
+         */
+        SkiRideBestDay: {
+            /**
+             * Format: date
+             * @description The resort date, yyyy-MM-dd, as the ski resort app gives it, with no conversion.
+             * @example 2026-12-05
+             */
+            date: string;
+            /**
+             * @description Vertical drop in metres on that day.
+             * @example 9500
+             */
+            dropHeight: number;
+        } | null;
+        /** SkiRideStatsWeekEntryResponse */
+        SkiRideStatsWeekEntryResponse: {
+            /**
+             * @description Identifier of the guest, the same as guestId in GET /api/guests.
+             * @example ola.nordmann
+             */
+            guestId: string;
+            /**
+             * @description First name of the guest.
+             * @example Ola
+             */
+            firstName: string;
+            /**
+             * @description Last name of the guest.
+             * @example Nordmann
+             */
+            lastName: string;
+            /**
+             * @description Vertical drop in metres of the guest in the whole week.
+             * @example 21500
+             */
+            dropHeight: number;
+            /**
+             * @description Position of the guest among the family members that skied in the same period, by drop height, highest first, starting at 1. Equal values share a position and the next one is skipped (1, 1, 3). It is computed from the stored days, not the position in the ski resort app, which also ranks friends.
+             * @example 1
+             */
+            position: number;
+            /**
+             * @description Number of days in the week on which the guest skied (a drop height above zero).
+             * @example 3
+             */
+            skiDays: number;
+            /**
+             * @description Ski days of this week minus the ski days of the guest in the week before. Positive means more ski days than the week before. A week before without a stored day counts as zero.
+             * @example 1
+             */
+            comparedToPreviousWeek: number;
+            /**
+             * @description Average drop height in metres of a ski day in the week, rounded to whole metres. Null if the guest has no ski day.
+             * @example 7167
+             */
+            avgDropHeightPerSkiDay?: number | null;
+            maxDropHeightInDay?: components["schemas"]["SkiRideBestDay"];
+        };
+        /** SkiRideStatsWeekResponse */
+        SkiRideStatsWeekResponse: {
+            /**
+             * @description The ISO week-based year of the week. It can differ from the year of the dates around New Year.
+             * @example 2026
+             */
+            weekYear: number;
+            /**
+             * @description The ISO week number, from 1 to 53. A week starts on Monday.
+             * @example 49
+             */
+            weekNumber: number;
+            /** @description The members that skied in the week, sorted by position, then first name. */
+            entries: components["schemas"]["SkiRideStatsWeekEntryResponse"][];
+        };
+        /**
+         * DropHeightSeasonStat
+         * @description The vertical drop in metres of a guest in a season compared with the previous winter season (the season number minus 2). Higher is better: diff is current minus previous, so a positive diff means more vertical drop than the previous season. A guest who did not ski in the previous season counts as zero. Previous and diff are null when no day of the previous season is stored for the family.
+         */
+        DropHeightSeasonStat: {
+            /**
+             * @description The vertical drop in metres in this season.
+             * @example 215000
+             */
+            current: number;
+            /**
+             * @description The vertical drop in metres in the previous winter season, zero when the guest did not ski. Null when no day of the previous season is stored for the family.
+             * @example 180000
+             */
+            previous?: number | null;
+            /**
+             * @description Current minus previous. Positive is better. Null when previous is null.
+             * @example 35000
+             */
+            diff?: number | null;
+        };
+        /**
+         * PositionSeasonStat
+         * @description The position of a guest in a season compared with the previous winter season (the season number minus 2). Lower is better: diff is current minus previous, so a negative diff means the guest moved up the ranking. Previous and diff are null when the guest was not among the family members that skied in the previous season, and when no day of it is stored for the family. The position is computed from the stored days, as described for position.
+         */
+        PositionSeasonStat: {
+            /**
+             * @description Position of the guest among the family members that skied in the same period, by drop height, highest first, starting at 1. Equal values share a position and the next one is skipped (1, 1, 3). It is computed from the stored days, not the position in the ski resort app, which also ranks friends.
+             * @example 1
+             */
+            current: number;
+            /**
+             * @description The position in the previous winter season. Null when the guest did not ski then, or when no day of it is stored.
+             * @example 2
+             */
+            previous?: number | null;
+            /**
+             * @description Current minus previous. Negative is better. Null when previous is null.
+             * @example -1
+             */
+            diff?: number | null;
+        };
+        /**
+         * SkiDaysSeasonStat
+         * @description The number of ski days (a drop height above zero) of a guest in a season compared with the previous winter season (the season number minus 2). Higher is better: diff is current minus previous, so a positive diff means more ski days than the previous season. A guest who did not ski in the previous season counts as zero. Previous and diff are null when no day of the previous season is stored for the family.
+         */
+        SkiDaysSeasonStat: {
+            /**
+             * @description The number of ski days in this season.
+             * @example 24
+             */
+            current: number;
+            /**
+             * @description The number of ski days in the previous winter season, zero when the guest did not ski. Null when no day of the previous season is stored for the family.
+             * @example 20
+             */
+            previous?: number | null;
+            /**
+             * @description Current minus previous. Positive is better. Null when previous is null.
+             * @example 4
+             */
+            diff?: number | null;
+        };
+        /**
+         * MonthlySkiDaysCount
+         * @description The ski days of a guest in one month of a season. It is used for the month with the most ski days and for the month with the fewest ski days among the months in which the guest skied at least once (the earliest month of equal months). The property is null when the guest has no ski day.
+         */
+        MonthlySkiDaysCount: {
+            /**
+             * @description Month number (1 = January, 12 = December).
+             * @example 12
+             */
+            monthNumber: number;
+            /**
+             * @description Month name in English, for example "December".
+             * @example December
+             */
+            monthName: string;
+            /**
+             * @description Number of ski days in this month.
+             * @example 8
+             */
+            skiDays: number;
+        } | null;
+        /** SkiRideStatsSeasonEntryResponse */
+        SkiRideStatsSeasonEntryResponse: {
+            /**
+             * @description Identifier of the guest, the same as guestId in GET /api/guests.
+             * @example ola.nordmann
+             */
+            guestId: string;
+            /**
+             * @description First name of the guest.
+             * @example Ola
+             */
+            firstName: string;
+            /**
+             * @description Last name of the guest.
+             * @example Nordmann
+             */
+            lastName: string;
+            dropHeight: components["schemas"]["DropHeightSeasonStat"];
+            position: components["schemas"]["PositionSeasonStat"];
+            skiDays: components["schemas"]["SkiDaysSeasonStat"];
+            /**
+             * @description Average drop height in metres of a ski day in the season, rounded to whole metres. Null if the guest has no ski day.
+             * @example 8958
+             */
+            avgDropHeightPerSkiDay?: number | null;
+            maxDropHeightInDay?: components["schemas"]["SkiRideBestDay"];
+            /**
+             * @description Average number of ski days per month, over the months in which the guest skied at least once, with one decimal. Null if the guest has no ski day.
+             * @example 6
+             */
+            avgSkiDaysPerMonth?: number | null;
+            monthMostSkiDays?: components["schemas"]["MonthlySkiDaysCount"];
+            monthFewestSkiDays?: components["schemas"]["MonthlySkiDaysCount"];
+        };
+        /** SkiRideStatsSeasonResponse */
+        SkiRideStatsSeasonResponse: {
+            /**
+             * @description The season number of the ski resort app. Odd is winter.
+             * @example 31
+             */
+            seasonId: number;
+            /**
+             * @description Name of the season, for example 2026/2027. The season number as text when not known.
+             * @example 2026/2027
+             */
+            name: string;
+            /**
+             * @description Winter or Summer, or null when the season is not known.
+             * @example Winter
+             */
+            type?: string | null;
+            /** @description The members that skied in the season, sorted by position, then first name. */
+            entries: components["schemas"]["SkiRideStatsSeasonEntryResponse"][];
+        };
+        /** SkiRideStatsResponse */
+        SkiRideStatsResponse: {
+            /**
+             * Format: date
+             * @description First day of the window (inclusive), a resort date yyyy-MM-dd.
+             * @example 2026-12-01
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description Day after the last day of the window (exclusive), a resort date yyyy-MM-dd.
+             * @example 2026-12-15
+             */
+            to: string;
+            /** @description The days in the window on which at least one family member skied, oldest first. Each day lists the members that skied, sorted by position. */
+            days: components["schemas"]["SkiRideStatsDayResponse"][];
+            /** @description The ISO weeks that have a day in the window, oldest first, each with the total of the whole week (also the days outside the window) per member, sorted by position. */
+            weeks: components["schemas"]["SkiRideStatsWeekResponse"][];
+            /** @description The seasons that have a day in the window, lowest id first, each with the total of the whole season (also the days outside the window) per member, sorted by position. */
+            seasons: components["schemas"]["SkiRideStatsSeasonResponse"][];
         };
     };
     responses: never;
@@ -3977,11 +4326,11 @@ export interface operations {
             };
         };
     };
-    listIssues: {
+    listNotifications: {
         parameters: {
             query?: {
                 /**
-                 * @description true for read issues only, false for unread issues only. Omit for both.
+                 * @description true for notifications the caller has read, false for unread ones. Omit for both.
                  * @example false
                  */
                 read?: boolean;
@@ -3991,7 +4340,12 @@ export interface operations {
                  */
                 status?: string;
                 /**
-                 * @description The most issues to return, from 1 to 500. Default 100.
+                 * @description TECHNICAL or FUNCTIONAL. Omit for both.
+                 * @example TECHNICAL
+                 */
+                category?: string;
+                /**
+                 * @description The most notifications to return, from 1 to 500. Default 100.
                  * @example 100
                  */
                 limit?: number;
@@ -4002,16 +4356,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The issues that match the filters, as a plain list. */
+            /** @description The notifications that match the filters, as a plain list. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IssueResponse"][];
+                    "application/json": components["schemas"]["NotificationResponse"][];
                 };
             };
-            /** @description read, status or limit is not valid. */
+            /** @description read, status, category or limit is not valid. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4027,7 +4381,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The caller is not an admin, or is the service user. */
+            /** @description The caller has no role, or is the service user. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4043,7 +4397,7 @@ export interface operations {
             };
         };
     };
-    countUnreadIssues: {
+    countUnreadNotifications: {
         parameters: {
             query?: never;
             header?: never;
@@ -4052,7 +4406,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The number of unread issues that are not resolved. */
+            /** @description The number of unread notifications that are not resolved. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4068,7 +4422,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The caller is not an admin, or is the service user. */
+            /** @description The caller has no role, or is the service user. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4084,13 +4438,110 @@ export interface operations {
             };
         };
     };
-    updateIssue: {
+    markAllNotificationsRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The number of notifications that were unread and are now read, resolved ones included. Not a badge value. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkAllReadResponse"];
+                };
+            };
+            /** @description The Cloudflare Access token is missing or invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller has no role, or is the service user. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Cloudflare Access is not configured for the application. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getNotification: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /**
-                 * @description Identifier of the issue, from GET /api/issues.
+                 * @description Identifier of the notification, from GET /api/notifications.
+                 * @example 42
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notification. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationResponse"];
+                };
+            };
+            /** @description The Cloudflare Access token is missing or invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller has no role, or is the service user. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The notification does not exist, or the caller is not a recipient. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Cloudflare Access is not configured for the application. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateNotification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Identifier of the notification, from GET /api/notifications.
                  * @example 42
                  */
                 id: number;
@@ -4100,17 +4551,17 @@ export interface operations {
         /** @description The version the client read and the wanted read state. */
         requestBody: {
             content: {
-                "application/json": components["schemas"]["IssueUpdate"];
+                "application/json": components["schemas"]["NotificationUpdate"];
             };
         };
         responses: {
-            /** @description The updated issue. */
+            /** @description The updated notification. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IssueResponse"];
+                    "application/json": components["schemas"]["NotificationResponse"];
                 };
             };
             /** @description The body is not valid JSON, or the version or read is missing. */
@@ -4129,14 +4580,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The caller is not an admin, or is the service user. */
+            /** @description The caller has no role, or is the service user. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description The issue does not exist. */
+            /** @description The notification does not exist, or the caller is not a recipient. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4145,7 +4596,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description The issue has changed since the version in the body. */
+            /** @description The caller's read state has changed since the version in the body. */
             412: {
                 headers: {
                     [name: string]: unknown;
@@ -4171,6 +4622,67 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApiError"];
                 };
+            };
+            /** @description Cloudflare Access is not configured for the application. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getSkiRideStats: {
+        parameters: {
+            query: {
+                /**
+                 * @description First day of the window (inclusive), a resort date yyyy-MM-dd.
+                 * @example 2026-12-01
+                 */
+                from: string;
+                /**
+                 * @description Day after the last day of the window (exclusive), a resort date yyyy-MM-dd. Must be after from, and at most 366 days after it.
+                 * @example 2026-12-15
+                 */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The days, weeks and seasons of the window, each with the members sorted by position. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkiRideStatsResponse"];
+                };
+            };
+            /** @description from or to is missing or not a date (yyyy-MM-dd), to is not after from, or the window is longer than 366 days. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The Cloudflare Access token or the API key is missing or invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller is a guest user, or has no role in the application. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Cloudflare Access is not configured for the application. */
             503: {
