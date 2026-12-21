@@ -1,6 +1,0 @@
-# Temporary: Alpine 3.24 has not published the fixed busybox yet (installed 1.37.0-r32; fixes are
-# r33 and r35), and the nginx base image has no Alpine 3.25 build. Busybox wget is only used by the
-# health check against 127.0.0.1. Remove these lines when `apk upgrade` can install the fix.
-# The exp: date makes Trivy fail again if this is forgotten.
-CVE-2026-124747 exp:2027-01-19
-CVE-2026-38754 exp:2027-01-19
