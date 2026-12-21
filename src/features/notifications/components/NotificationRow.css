@@ -49,22 +49,6 @@
   );
 }
 
-.notification-severity-INFO {
-  color: var(--f7-theme-color);
-}
-
-.notification-severity-WARN {
-  color: var(--cabin-warning);
-}
-
-.notification-severity-ERROR {
-  color: var(--cabin-danger);
-}
-
-.notification-severity-resolved {
-  color: var(--cabin-muted);
-}
-
 /* A title of one long word (the server message of a code this app does not know) wraps instead of
    being cut off. */
 .notification-card .item-title {

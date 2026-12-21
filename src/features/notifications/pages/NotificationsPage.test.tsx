@@ -286,7 +286,7 @@ describe('NotificationsPage', () => {
     await user.click(await page().findByRole('link', { name: 'Uleste' }))
     await user.click(await page().findByRole('link', { name: /Kalenderen er ikke oppdatert/ }))
 
-    expect(await screen.findByText('Antall ganger')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Marker som lest' })).toBeInTheDocument()
     act(() => {
       f7.views.get('#view-home').router.back()
     })

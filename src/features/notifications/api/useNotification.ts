@@ -18,12 +18,11 @@ export type NotificationState =
   | { status: 'error' }
 
 /**
- * Loads one notification and marks it read when the page is opened (once per opening, also when it
- * is unread again later because the user chose so). `toggleRead` flips the read state; `markFailed`
- * says that the last tap failed (shown inline). A `404` anywhere means the notification is gone
- * (`notFound`). `reload` fetches again without `loading`, which also happens when notifications
- * change anywhere in the app. An answer older than a newer request, or after the page is gone, is
- * ignored.
+ * Loads one notification. Opening it does not change its read state: the user decides, with
+ * `toggleRead`, which flips it; `markFailed` says that the last tap failed (shown inline). A `404`
+ * anywhere means the notification is gone (`notFound`). `reload` fetches again without `loading`,
+ * which also happens when notifications change anywhere in the app. An answer older than a newer
+ * request, or after the page is gone, is ignored.
  */
 export function useNotification(id: number): {
   state: NotificationState
@@ -37,19 +36,14 @@ export function useNotification(id: number): {
   const [markFailed, setMarkFailed] = useState(false)
   const latest = useRef(0)
   const alive = useRef(true)
-  // Set by the first answer: the automatic mark as read happens once per opening.
-  const opened = useRef(false)
   const current = useRef<AppNotification>(undefined)
   // The notification is gone: the change that says so must not make this page fetch it again.
   const gone = useRef(false)
 
-  // Applies a change of the read state. `quiet` is for the automatic one: a failure other than
-  // the common ones (login, no access) and "gone" is not shown, the toggle is there to try again.
-  const changeRead = useCallback(async (item: AppNotification, read: boolean, quiet: boolean) => {
-    if (!quiet) {
-      setBusy(true)
-      setMarkFailed(false)
-    }
+  // Applies a change of the read state the user asked for.
+  const changeRead = useCallback(async (item: AppNotification, read: boolean) => {
+    setBusy(true)
+    setMarkFailed(false)
     try {
       const updated = await setNotificationReadAgain(item, read)
       if (!alive.current) return
@@ -67,11 +61,11 @@ export function useNotification(id: number): {
         setState({ status: 'notFound' })
         // A 404 is a change too: the list still shows it, fetches again and drops it.
         notifyNotificationsChanged()
-      } else if (!handleCommonFailure(failure) && !quiet) {
+      } else if (!handleCommonFailure(failure)) {
         setMarkFailed(true)
       }
     } finally {
-      if (alive.current && !quiet) setBusy(false)
+      if (alive.current) setBusy(false)
     }
   }, [])
 
@@ -104,17 +98,13 @@ export function useNotification(id: number): {
     if (next.status === 'ready') {
       gone.current = false
       current.current = next.notification
-      if (!opened.current) {
-        opened.current = true
-        if (next.notification.readTime === null) void changeRead(next.notification, true, true)
-      }
     }
-  }, [id, changeRead])
+  }, [id])
 
   const toggleRead = useCallback(async () => {
     const item = current.current
     if (!item) return
-    await changeRead(item, item.readTime === null, false)
+    await changeRead(item, item.readTime === null)
   }, [changeRead])
 
   useEffect(() => {

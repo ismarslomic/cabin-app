@@ -1,5 +1,6 @@
 import { CircleAlert, Info, TriangleAlert } from 'lucide-react'
 import type { AppNotification } from '@/features/notifications/api/types.ts'
+import './SeverityIcon.css'
 
 const NAMES = { INFO: 'Info', WARN: 'Advarsel', ERROR: 'Feil' } as const
 

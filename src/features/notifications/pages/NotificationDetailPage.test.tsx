@@ -91,10 +91,169 @@ describe('NotificationDetailPage', () => {
     window.history.replaceState(null, '', '/')
   })
 
-  it('shows the message once, without a title of its own, for a code it does not know', async () => {
+  it('shows the summary and the facts of a problem, and does not mark it read when it is opened', async () => {
+    const { putBodies } = stubApi({
+      notification: unread({
+        code: 'SENSOR_FETCH_FAILED',
+        severity: 'ERROR',
+        occurrenceCount: 3,
+        firstOccurredTime: '2026-12-04T08:32:00Z',
+        lastOccurredTime: '2026-12-04T09:10:00Z',
+      }),
+    })
+    await openNotification()
+
+    expect(
+      await page().findByText('Kunne ikke hente data fra inn-/utsjekkssensoren'),
+    ).toBeInTheDocument()
+    expect(page().getByText('Sensorer, åpen feil')).toBeInTheDocument()
+    expect(page().getByRole('img', { name: 'Feil' })).toHaveClass('notification-severity-ERROR')
+    // The facts: the count and both times; what the summary already says is not repeated.
+    expect(page().getByText('Forekomster')).toBeInTheDocument()
+    // All rows sit in one list (Framework7 draws the card around a `ul`, never around loose items).
+    expect(page().getByText('Forekomster').closest('ul')).toBe(
+      page().getByText('Siste gang').closest('ul'),
+    )
+    expect(page().getByText('3')).toBeInTheDocument()
+    expect(page().getByText('fre 4. des. 09:32')).toBeInTheDocument()
+    expect(page().getByText('fre 4. des. 10:10')).toBeInTheDocument()
+    for (const label of ['Status', 'Antall ganger', 'Feiltype', 'Løst', 'Tidspunkt']) {
+      expect(page().queryByText(label)).not.toBeInTheDocument()
+    }
+    // The user decides the read state: opening sent nothing.
+    expect(await page().findByRole('link', { name: 'Marker som lest' })).toBeInTheDocument()
+    expect(putBodies).toEqual([])
+  })
+
+  it('keeps the technical details folded until they are opened, with the full message inside', async () => {
+    const user = userEvent.setup()
+    stubApi({
+      notification: unread({
+        causeType: 'JlrRequestException',
+        message: 'Henting av kjøreturer feilet: JLR journeys request failed: status=404',
+      }),
+    })
+    await openNotification()
+
+    expect(await page().findByText('Tekniske detaljer')).toBeInTheDocument()
+    expect(page().getByText('JlrRequestException')).toHaveClass('accordion-card-subtitle')
+    const item = () => page().getByText('Tekniske detaljer').closest('.accordion-item')
+    expect(item()).not.toHaveClass('accordion-item-opened')
+    // The message is the content of the card, under its label, and the cause is not repeated there.
+    const content = item()?.querySelector<HTMLElement>('.accordion-item-content')
+    expect(content).toHaveTextContent('Feilmelding')
+    expect(content).toHaveTextContent(
+      'Henting av kjøreturer feilet: JLR journeys request failed: status=404',
+    )
+    expect(content).not.toHaveTextContent('JlrRequestException')
+
+    await user.click(page().getByText('Tekniske detaljer'))
+
+    expect(item()).toHaveClass('accordion-item-opened')
+  })
+
+  it('leaves out the line under "Tekniske detaljer" when there is no exception type', async () => {
+    stubApi({ notification: unread({ causeType: null }) })
+    await openNotification()
+
+    expect(await page().findByText('Tekniske detaljer')).toBeInTheDocument()
+    expect(document.querySelector('.accordion-card-subtitle')).toBeNull()
+  })
+
+  it('shows a problem that happened once with one time, and when a resolved one was resolved', async () => {
+    stubApi({
+      notification: read({
+        status: 'RESOLVED',
+        occurrenceCount: 1,
+        lastOccurredTime: '2026-12-04T09:10:00Z',
+        resolvedTime: '2026-12-04T10:00:00Z',
+      }),
+    })
+    await openNotification()
+
+    expect(await page().findByText('Sensorer, løst')).toBeInTheDocument()
+    // The icon keeps its severity and turns gray.
+    expect(page().getByRole('img', { name: 'Advarsel' })).toHaveClass(
+      'notification-severity-resolved',
+    )
+    expect(page().getByText('Tidspunkt')).toBeInTheDocument()
+    expect(page().getByText('fre 4. des. 10:10')).toBeInTheDocument()
+    expect(page().getByText('Løst')).toBeInTheDocument()
+    expect(page().getByText('fre 4. des. 11:00')).toBeInTheDocument()
+    for (const label of ['Forekomster', 'Første gang', 'Siste gang']) {
+      expect(page().queryByText(label)).not.toBeInTheDocument()
+    }
+  })
+
+  it('shows an unknown technical code with its message once, and a folded detail only with a cause', async () => {
     stubApi({
       notification: unread({
         code: 'SOMETHING_NEW' as AppNotification['code'],
+        message: 'Noe nytt gikk galt',
+        severity: 'ERROR',
+        causeType: null,
+      }),
+    })
+    await openNotification()
+
+    expect(await screen.findAllByText('Noe nytt gikk galt')).toHaveLength(1)
+    expect(page().getByText('Åpen feil')).toBeInTheDocument()
+    expect(page().queryByText('Tekniske detaljer')).not.toBeInTheDocument()
+  })
+
+  it('shows a link in a technical message as plain text', async () => {
+    stubApi({
+      notification: unread({
+        message: 'Feilet mot https://example.com/api',
+        causeType: 'JlrRequestException',
+      }),
+    })
+    await openNotification()
+
+    expect(await page().findByText(/Feilet mot https:\/\/example.com\/api/)).toBeInTheDocument()
+    expect(page().queryByRole('link', { name: /example\.com/ })).not.toBeInTheDocument()
+  })
+
+  it('shows no "Løst" row for a resolved problem without a resolved time', async () => {
+    stubApi({
+      notification: read({ status: 'RESOLVED', resolvedTime: null, occurrenceCount: 1 }),
+    })
+    await openNotification()
+
+    expect(await page().findByText('Tidspunkt')).toBeInTheDocument()
+    expect(page().queryByText('Løst')).not.toBeInTheDocument()
+  })
+
+  it('shows a message to people with its message and one time, and no technical details', async () => {
+    stubApi({
+      notification: unread({
+        category: 'FUNCTIONAL',
+        code: 'SKI_RIDE_STATS_NEW',
+        severity: 'INFO',
+        message: 'Ny skistatistikk er tilgjengelig for 20. desember',
+        lastOccurredTime: '2026-12-04T09:10:00Z',
+      }),
+    })
+    await openNotification()
+
+    expect(await page().findByText('Ny skistatistikk')).toBeInTheDocument()
+    // Only the part of the system: a message is never an open problem.
+    expect(page().getByText('Skistatistikk')).toBeInTheDocument()
+    expect(page().getByRole('img', { name: 'Info' })).toHaveClass('notification-severity-INFO')
+    expect(
+      page().getByText('Ny skistatistikk er tilgjengelig for 20. desember'),
+    ).toBeInTheDocument()
+    expect(page().getByText('Tidspunkt')).toBeInTheDocument()
+    expect(page().queryByText('Forekomster')).not.toBeInTheDocument()
+    expect(page().queryByText('Tekniske detaljer')).not.toBeInTheDocument()
+  })
+
+  it('shows the message once for a message with a code it does not know', async () => {
+    stubApi({
+      notification: unread({
+        category: 'FUNCTIONAL',
+        code: 'SOMETHING_NEW' as AppNotification['code'],
+        severity: 'INFO',
         message: 'Noe nytt har skjedd',
       }),
     })
@@ -103,31 +262,24 @@ describe('NotificationDetailPage', () => {
     expect(await screen.findAllByText('Noe nytt har skjedd')).toHaveLength(1)
   })
 
-  it('shows the message and the facts, and marks an unread notification as read', async () => {
-    const { putBodies } = stubApi({
+  it('keeps the approval message with its link in the summary, not in the technical details', async () => {
+    stubApi({
       notification: unread({
-        message: 'Kunne ikke hente sensordata',
-        occurrenceCount: 3,
-        firstOccurredTime: '2026-12-04T08:32:00Z',
-        lastOccurredTime: '2026-12-04T09:10:00Z',
+        code: 'JLR_APPROVAL_REQUIRED',
+        message: 'Godkjenn innloggingen på https://example.com/approve med koden AB12.',
       }),
     })
     await openNotification()
 
-    expect(await screen.findByText('Kunne ikke hente sensordata')).toBeInTheDocument()
-    // The short title of the code stands above the message of the latest occurrence.
-    expect(page().getByText('Kunne ikke hente data fra inn-/utsjekkssensoren')).toBeInTheDocument()
-    expect(page().getByText('Åpen')).toBeInTheDocument()
-    expect(page().getByText('3')).toBeInTheDocument()
-    expect(page().getByText('fre 4. des. 09:32')).toBeInTheDocument()
-    expect(page().getByText('fre 4. des. 10:10')).toBeInTheDocument()
-    expect(page().queryByText('Løst tidspunkt')).not.toBeInTheDocument()
-    // Opening marked it read: with the version that was read, once.
-    expect(await page().findByRole('link', { name: 'Marker som ulest' })).toBeInTheDocument()
-    expect(putBodies).toEqual([{ version: 1, read: true }])
+    const link = await page().findByRole('link', { name: 'https://example.com/approve' })
+    expect(link).toHaveAttribute('href', 'https://example.com/approve')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(page().getByText(/med koden AB12\./)).toBeInTheDocument()
+    expect(page().queryByText('Tekniske detaljer')).not.toBeInTheDocument()
   })
 
-  it('does not mark a notification that is already read, and lets the user flip it both ways', async () => {
+  it('lets the user flip the read state both ways, with the version of the answer before', async () => {
     const user = userEvent.setup()
     const { putBodies } = stubApi({ notification: read() })
     await openNotification()
@@ -136,56 +288,10 @@ describe('NotificationDetailPage', () => {
     await user.click(await page().findByRole('link', { name: 'Marker som lest' }))
 
     expect(await page().findByRole('link', { name: 'Marker som ulest' })).toBeInTheDocument()
-    // The toggles, with the version of the answer before; no automatic mark in between.
     expect(putBodies).toEqual([
       { version: 2, read: false },
       { version: 3, read: true },
     ])
-  })
-
-  it('shows when it was resolved', async () => {
-    stubApi({
-      notification: read({ status: 'RESOLVED', resolvedTime: '2026-12-04T10:00:00Z' }),
-    })
-    await openNotification()
-
-    expect(await page().findByText('Løst')).toBeInTheDocument()
-    expect(page().getByText('Løst tidspunkt')).toBeInTheDocument()
-    expect(page().getByText('fre 4. des. 11:00')).toBeInTheDocument()
-  })
-
-  it('shows the exception type to an admin only', async () => {
-    stubApi({ notification: read({ causeType: 'JlrRequestException' }) }, 'ADMIN')
-    await openNotification()
-
-    expect(await page().findByText('Feiltype')).toBeInTheDocument()
-    expect(page().getByText('JlrRequestException')).toBeInTheDocument()
-  })
-
-  it('does not show the exception type to a family user', async () => {
-    stubApi({ notification: read({ causeType: 'JlrRequestException' }) })
-    await openNotification()
-
-    await page().findByText('Antall ganger')
-    expect(page().queryByText('Feiltype')).not.toBeInTheDocument()
-  })
-
-  it('makes a link in the message tappable and leaves the rest as text', async () => {
-    stubApi(
-      {
-        notification: read({
-          message: 'Godkjenn innloggingen på https://example.com/approve med koden AB12.',
-        }),
-      },
-      'ADMIN',
-    )
-    await openNotification()
-
-    const link = await page().findByRole('link', { name: 'https://example.com/approve' })
-    expect(link).toHaveAttribute('href', 'https://example.com/approve')
-    expect(link).toHaveAttribute('target', '_blank')
-    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
-    expect(page().getByText(/med koden AB12\./)).toBeInTheDocument()
   })
 
   it('says the notification is gone for a 404, and has no toggle', async () => {
@@ -226,26 +332,6 @@ describe('NotificationDetailPage', () => {
     expect(await page().findByRole('link', { name: 'Marker som ulest' })).toBeInTheDocument()
   })
 
-  it('stays quiet when the automatic mark fails, and the button can try again', async () => {
-    const user = userEvent.setup()
-    const { putBodies, server } = stubApi({
-      notification: unread(),
-      putAnswer: (_body, calls) => (calls === 1 ? new Response(null, { status: 500 }) : undefined),
-    })
-    await openNotification()
-
-    const button = await page().findByRole('link', { name: 'Marker som lest' })
-    await waitFor(() => {
-      expect(putBodies).toHaveLength(1)
-    })
-    expect(page().queryByRole('alert')).not.toBeInTheDocument()
-    expect(server.notification.readTime).toBeNull()
-
-    await user.click(button)
-
-    expect(await page().findByRole('link', { name: 'Marker som ulest' })).toBeInTheDocument()
-  })
-
   it('shows an inline message when a tap on the button fails, and keeps the state', async () => {
     const user = userEvent.setup()
     stubApi({
@@ -270,7 +356,10 @@ describe('NotificationDetailPage', () => {
       api.server.notification = unread({ version: 7 })
       return Response.json({ code: 'VERSION_MISMATCH' }, { status: 412 })
     }
+    const user = userEvent.setup()
     await openNotification()
+
+    await user.click(await page().findByRole('link', { name: 'Marker som lest' }))
 
     expect(await page().findByRole('link', { name: 'Marker som ulest' })).toBeInTheDocument()
     expect(api.putBodies).toEqual([
@@ -334,11 +423,14 @@ describe('NotificationDetailPage', () => {
   })
 
   it('says it is gone when the notification disappears while marking', async () => {
+    const user = userEvent.setup()
     stubApi({
       notification: unread(),
       putAnswer: () => Response.json({ code: 'NOT_FOUND' }, { status: 404 }),
     })
     await openNotification()
+
+    await user.click(await page().findByRole('link', { name: 'Marker som lest' }))
 
     expect(await page().findByText('Varselet finnes ikke lenger')).toBeInTheDocument()
   })

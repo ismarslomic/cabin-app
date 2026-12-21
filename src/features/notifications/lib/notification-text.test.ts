@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import specText from '../../../../openapi/cabin-visits.json?raw'
 import {
   notificationDetail,
+  notificationSubtitle,
   notificationTitle,
 } from '@/features/notifications/lib/notification-text.ts'
 import type { AppNotification } from '@/features/notifications/api/types.ts'
@@ -196,5 +197,54 @@ describe('notificationDetail', () => {
     const item = notification({ lastOccurredTime: '2026-12-04T08:32:00Z' })
 
     expect(notificationDetail(item, TODAY)).toBe('fre 4. des. 09:32')
+  })
+})
+
+describe('notificationSubtitle', () => {
+  const subtitle = (overrides: Partial<AppNotification>) =>
+    notificationSubtitle(notification(overrides))
+
+  it('gives the part of the system and where an open problem stands, by severity', () => {
+    const jaguar = { code: 'JLR_REQUEST_FAILED', category: 'TECHNICAL', status: 'OPEN' } as const
+    expect(subtitle({ ...jaguar, severity: 'ERROR' })).toBe('Jaguar, åpen feil')
+    expect(subtitle({ ...jaguar, severity: 'WARN' })).toBe('Jaguar, åpen advarsel')
+    expect(subtitle({ ...jaguar, severity: 'INFO' })).toBe('Jaguar, åpen')
+  })
+
+  it('says "løst" for a resolved problem, whatever its severity', () => {
+    expect(
+      subtitle({
+        code: 'CALENDAR_PUSH_FAILED',
+        category: 'TECHNICAL',
+        status: 'RESOLVED',
+        severity: 'ERROR',
+      }),
+    ).toBe('Kalender, løst')
+  })
+
+  it('gives only the part of the system for a message to people', () => {
+    expect(
+      subtitle({
+        code: 'SKI_RIDE_STATS_NEW',
+        category: 'FUNCTIONAL',
+        status: 'OPEN',
+        severity: 'INFO',
+      }),
+    ).toBe('Skistatistikk')
+  })
+
+  it('gives only the status, with a capital, for a technical code it does not know', () => {
+    const unknown = {
+      code: 'SOMETHING_NEW' as AppNotification['code'],
+      category: 'TECHNICAL',
+    } as const
+    expect(subtitle({ ...unknown, status: 'OPEN', severity: 'ERROR' })).toBe('Åpen feil')
+    expect(subtitle({ ...unknown, status: 'RESOLVED', severity: 'ERROR' })).toBe('Løst')
+  })
+
+  it('gives nothing for a message with a code it does not know', () => {
+    expect(
+      subtitle({ code: 'SOMETHING_NEW' as AppNotification['code'], category: 'FUNCTIONAL' }),
+    ).toBe('')
   })
 })
