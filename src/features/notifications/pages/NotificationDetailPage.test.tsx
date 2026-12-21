@@ -91,7 +91,7 @@ describe('NotificationDetailPage', () => {
     window.history.replaceState(null, '', '/')
   })
 
-  it('shows the summary and the facts of a problem, and does not mark it read when it is opened', async () => {
+  it('shows the summary and the facts of a problem, and marks it read once when it is opened', async () => {
     const { putBodies } = stubApi({
       notification: unread({
         code: 'SENSOR_FETCH_FAILED',
@@ -120,9 +120,9 @@ describe('NotificationDetailPage', () => {
     for (const label of ['Status', 'Antall ganger', 'Feiltype', 'Løst', 'Tidspunkt']) {
       expect(page().queryByText(label)).not.toBeInTheDocument()
     }
-    // The user decides the read state: opening sent nothing.
-    expect(await page().findByRole('link', { name: 'Marker som lest' })).toBeInTheDocument()
-    expect(putBodies).toEqual([])
+    // Opening marked it read: with the version that was read, once; the button can undo it.
+    expect(await page().findByRole('link', { name: 'Marker som ulest' })).toBeInTheDocument()
+    expect(putBodies).toEqual([{ version: 1, read: true }])
   })
 
   it('keeps the technical details folded until they are opened, with the full message inside', async () => {
@@ -279,7 +279,7 @@ describe('NotificationDetailPage', () => {
     expect(page().queryByText('Tekniske detaljer')).not.toBeInTheDocument()
   })
 
-  it('lets the user flip the read state both ways, with the version of the answer before', async () => {
+  it('does not mark a notification that is already read, and lets the user flip it both ways', async () => {
     const user = userEvent.setup()
     const { putBodies } = stubApi({ notification: read() })
     await openNotification()
@@ -288,6 +288,7 @@ describe('NotificationDetailPage', () => {
     await user.click(await page().findByRole('link', { name: 'Marker som lest' }))
 
     expect(await page().findByRole('link', { name: 'Marker som ulest' })).toBeInTheDocument()
+    // The taps, with the version of the answer before; no automatic mark in between.
     expect(putBodies).toEqual([
       { version: 2, read: false },
       { version: 3, read: true },
@@ -332,6 +333,31 @@ describe('NotificationDetailPage', () => {
     expect(await page().findByRole('link', { name: 'Marker som ulest' })).toBeInTheDocument()
   })
 
+  it('stays quiet when the automatic mark fails, and the button can try again', async () => {
+    const user = userEvent.setup()
+    const { putBodies, server } = stubApi({
+      notification: unread(),
+      putAnswer: (_body, calls) => (calls === 1 ? new Response(null, { status: 500 }) : undefined),
+    })
+    await openNotification()
+
+    const button = await page().findByRole('link', { name: 'Marker som lest' })
+    await waitFor(() => {
+      expect(putBodies).toHaveLength(1)
+    })
+    // Let the failed answer be handled before looking for a message that would show it.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    expect(page().queryByRole('alert')).not.toBeInTheDocument()
+    expect(page().queryByText('Kunne ikke oppdatere varselet. Prøv igjen.')).not.toBeInTheDocument()
+    expect(server.notification.readTime).toBeNull()
+
+    await user.click(button)
+
+    expect(await page().findByRole('link', { name: 'Marker som ulest' })).toBeInTheDocument()
+  })
+
   it('shows an inline message when a tap on the button fails, and keeps the state', async () => {
     const user = userEvent.setup()
     stubApi({
@@ -356,10 +382,7 @@ describe('NotificationDetailPage', () => {
       api.server.notification = unread({ version: 7 })
       return Response.json({ code: 'VERSION_MISMATCH' }, { status: 412 })
     }
-    const user = userEvent.setup()
     await openNotification()
-
-    await user.click(await page().findByRole('link', { name: 'Marker som lest' }))
 
     expect(await page().findByRole('link', { name: 'Marker som ulest' })).toBeInTheDocument()
     expect(api.putBodies).toEqual([
@@ -423,14 +446,11 @@ describe('NotificationDetailPage', () => {
   })
 
   it('says it is gone when the notification disappears while marking', async () => {
-    const user = userEvent.setup()
     stubApi({
       notification: unread(),
       putAnswer: () => Response.json({ code: 'NOT_FOUND' }, { status: 404 }),
     })
     await openNotification()
-
-    await user.click(await page().findByRole('link', { name: 'Marker som lest' }))
 
     expect(await page().findByText('Varselet finnes ikke lenger')).toBeInTheDocument()
   })

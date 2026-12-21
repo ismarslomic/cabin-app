@@ -64,7 +64,7 @@ describe('useNotification', () => {
     vi.mocked(handleCommonFailure).mockReturnValue(false)
   })
 
-  it('does not change the read state when it is opened, or when it is fetched again', async () => {
+  it('marks it read once when it is opened, and not again after the reload that follows', async () => {
     const calls = stubWithResolvers()
     const { result } = renderHook(() => useNotification(5), { wrapper: StrictMode })
     // StrictMode asks twice; only the last answer counts.
@@ -72,23 +72,27 @@ describe('useNotification', () => {
       expect(gets(calls).length).toBeGreaterThanOrEqual(1)
     })
     for (const call of gets(calls)) await answer(call, Response.json(unread()))
-    expect(result.current.state).toMatchObject({ notification: { readTime: null } })
-
-    // A change elsewhere fetches it again: still unread, and still nothing is sent.
-    const getsBefore = gets(calls).length
-    act(() => {
-      notifyNotificationsChanged()
+    await waitFor(() => {
+      expect(puts(calls)).toHaveLength(1)
     })
+    expect(puts(calls)[0]?.body).toEqual({ version: 1, read: true })
+
+    // The PUT notifies, which fetches again: wait for that very request, answer it with the read
+    // notification, and check that nothing is sent again.
+    const getsBefore = gets(calls).length
+    await answer(puts(calls)[0], Response.json(read()))
     await waitFor(() => {
       expect(gets(calls)).toHaveLength(getsBefore + 1)
     })
-    await answer(gets(calls).at(-1), Response.json(unread(2)))
+    // Someone marked it unread elsewhere meanwhile (a higher version): that answer is applied, and
+    // it does not start a second automatic mark.
+    await answer(gets(calls).at(-1), Response.json(unread(5)))
 
-    expect(result.current.state).toMatchObject({ notification: { version: 2, readTime: null } })
-    expect(puts(calls)).toHaveLength(0)
+    expect(result.current.state).toMatchObject({ notification: { version: 5, readTime: null } })
+    expect(puts(calls)).toHaveLength(1)
   })
 
-  it('uses the newer version of a reload for the next tap', async () => {
+  it('does not mark it again after the user made it unread, and uses the new version for the next tap', async () => {
     const calls = stubWithResolvers()
     const { result } = renderHook(() => useNotification(5))
     await waitFor(() => {
@@ -109,7 +113,8 @@ describe('useNotification', () => {
     await act(async () => {
       await toggled
     })
-    // The reload after the PUT answers with a newer unread version: applied, nothing more is sent.
+    // The reload after the PUT answers with a newer unread version: applied, and still no
+    // automatic mark.
     const reload = gets(calls).at(-1)
     await answer(reload, Response.json(unread(4)))
 
