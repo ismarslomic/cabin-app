@@ -5,6 +5,7 @@ import {
   notificationDetail,
   notificationTitle,
 } from '@/features/notifications/lib/notification-text.ts'
+import '@/shared/ui/state-card.css'
 import './NotificationRow.css'
 
 // One notification as a card: the severity icon, the title with the time (and count) under it, a
@@ -17,8 +18,9 @@ export default function NotificationRow({
   today: string
 }) {
   return (
-    <List strong inset outline={false} mediaList className="notification-card">
+    <List strong inset outline={false} mediaList className="state-card notification-card">
       <ListItem
+        chevronCenter
         link={`/varsler/${notification.id}/`}
         title={notificationTitle(notification)}
         footer={notificationDetail(notification, today)}
@@ -29,11 +31,9 @@ export default function NotificationRow({
             resolved={notification.status === 'RESOLVED'}
           />
         </span>
-        <span slot="after">
-          {notification.readTime === null && (
-            <span className="notification-dot" role="img" aria-label="Ulest" />
-          )}
-        </span>
+        {notification.readTime === null && (
+          <span slot="inner-end" className="notification-dot" role="img" aria-label="Ulest" />
+        )}
       </ListItem>
     </List>
   )

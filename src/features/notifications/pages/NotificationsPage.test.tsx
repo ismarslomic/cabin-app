@@ -170,8 +170,8 @@ describe('NotificationsPage', () => {
     stubApi(sample())
     await openList()
 
-    expect(await page().findByText('Åpne problemer')).toBeInTheDocument()
-    expect(headings()).toEqual(['Åpne problemer', 'Uleste meldinger'])
+    expect(await page().findByText('Åpne problemer (2)')).toBeInTheDocument()
+    expect(headings()).toEqual(['Åpne problemer (2)', 'Uleste meldinger (1)'])
     expect(cards().map((card) => card.getAttribute('href'))).toEqual([
       '/varsler/1/',
       '/varsler/2/',
@@ -180,7 +180,11 @@ describe('NotificationsPage', () => {
     expect(page().getByRole('link', { name: 'Aktuelt' })).toHaveClass('button-active')
 
     const unreadProblem = page().getByRole('link', { name: /Kalenderen er ikke oppdatert/ })
-    expect(within(unreadProblem).getByText('3 forsøk · I dag 10:10')).toBeInTheDocument()
+    // The wiring the card layout depends on: the chevron is centred by the item, the gap comes
+    // from the shared card class.
+    expect(unreadProblem.closest('li')).toHaveClass('chevron-center')
+    expect(unreadProblem.closest('.list')).toHaveClass('state-card')
+    expect(within(unreadProblem).getByText('3 forsøk, i dag 10:10')).toBeInTheDocument()
     expect(within(unreadProblem).getByRole('img', { name: 'Feil' })).toHaveClass(
       'notification-severity-ERROR',
     )
@@ -199,13 +203,13 @@ describe('NotificationsPage', () => {
     expect(within(message).getByRole('img', { name: 'Info' })).toHaveClass(
       'notification-severity-INFO',
     )
-    expect(page().queryByText('Løste problemer')).not.toBeInTheDocument()
+    expect(page().queryByText(/Løste problemer/)).not.toBeInTheDocument()
   })
 
   it('asks for the open technical problems and the unread messages under Aktuelt', async () => {
     const { calls } = stubApi(sample())
     await openList()
-    await page().findByText('Åpne problemer')
+    await page().findByText('Åpne problemer (2)')
 
     expect(calls).toContain('GET /api/notifications?category=TECHNICAL&status=OPEN&limit=500')
     expect(calls).toContain('GET /api/notifications?category=FUNCTIONAL&read=false&limit=500')
@@ -215,7 +219,7 @@ describe('NotificationsPage', () => {
     const user = userEvent.setup()
     const { calls } = stubApi(sample())
     await openList()
-    await page().findByText('Åpne problemer')
+    await page().findByText('Åpne problemer (2)')
 
     await user.click(page().getByRole('link', { name: 'Uleste' }))
 
@@ -223,7 +227,7 @@ describe('NotificationsPage', () => {
       expect(calls).toContain('GET /api/notifications?read=false&limit=500')
     })
     await waitFor(() => {
-      expect(headings()).toEqual(['Åpne problemer', 'Meldinger', 'Løste problemer'])
+      expect(headings()).toEqual(['Åpne problemer (1)', 'Meldinger (1)', 'Løste problemer (1)'])
     })
     expect(cards().map((card) => card.getAttribute('href'))).toEqual([
       '/varsler/1/',
@@ -243,7 +247,7 @@ describe('NotificationsPage', () => {
     const user = userEvent.setup()
     const { calls } = stubApi(sample())
     await openList()
-    await page().findByText('Åpne problemer')
+    await page().findByText('Åpne problemer (2)')
 
     await user.click(page().getByRole('link', { name: 'Alle' }))
 
@@ -253,7 +257,7 @@ describe('NotificationsPage', () => {
     await waitFor(() => {
       expect(cards()).toHaveLength(5)
     })
-    expect(headings()).toEqual(['Åpne problemer', 'Meldinger', 'Løste problemer'])
+    expect(headings()).toEqual(['Åpne problemer (2)', 'Meldinger (2)', 'Løste problemer (1)'])
     // The read message is only here, and without the dot.
     const readMessage = cards().find((card) => card.getAttribute('href') === '/varsler/4/')
     expect(readMessage).toBeDefined()
@@ -297,7 +301,7 @@ describe('NotificationsPage', () => {
     const user = userEvent.setup()
     const { calls } = stubApi(sample())
     await openList()
-    await page().findByText('Åpne problemer')
+    await page().findByText('Åpne problemer (2)')
     const button = await waitFor(() => {
       const link = page().getByRole('link', { name: 'Les alle' })
       expect(link).not.toHaveClass('disabled')
@@ -320,7 +324,7 @@ describe('NotificationsPage', () => {
       expect(page().queryByRole('img', { name: 'Ulest' })).not.toBeInTheDocument()
     })
     // The unread message left Aktuelt; the open problems stay.
-    expect(headings()).toEqual(['Åpne problemer'])
+    expect(headings()).toEqual(['Åpne problemer (2)'])
     expect(page().getByRole('link', { name: 'Aktuelt' })).toHaveClass('button-active')
   })
 
@@ -330,7 +334,7 @@ describe('NotificationsPage', () => {
     server.unreadCount = 0
     stubApi(server)
     await openList()
-    await page().findByText('Åpne problemer')
+    await page().findByText('Åpne problemer (2)')
 
     expect(page().getByRole('link', { name: 'Les alle' })).not.toHaveClass('disabled')
   })
@@ -339,7 +343,7 @@ describe('NotificationsPage', () => {
     const user = userEvent.setup()
     stubApi({ ...sample(), markAllAnswer: () => new Response(null, { status: 500 }) })
     await openList()
-    await page().findByText('Åpne problemer')
+    await page().findByText('Åpne problemer (2)')
     const button = await waitFor(() => {
       const link = page().getByRole('link', { name: 'Les alle' })
       expect(link).not.toHaveClass('disabled')
@@ -367,13 +371,13 @@ describe('NotificationsPage', () => {
     server.listAnswer = () => undefined
     await user.click(page().getByRole('link', { name: 'Prøv igjen' }))
 
-    expect(await page().findByText('Åpne problemer')).toBeInTheDocument()
+    expect(await page().findByText('Åpne problemer (2)')).toBeInTheDocument()
   })
 
   it('fetches the list again on pull-to-refresh', async () => {
     const { calls } = stubApi(sample())
     await openList()
-    await page().findByText('Åpne problemer')
+    await page().findByText('Åpne problemer (2)')
     const lists = () => calls.filter((call) => call.startsWith('GET /api/notifications?')).length
     const before = lists()
     const done = vi.fn()

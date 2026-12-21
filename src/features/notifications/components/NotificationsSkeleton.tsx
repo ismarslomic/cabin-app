@@ -1,4 +1,5 @@
 import { BlockTitle, List, ListItem } from 'framework7-react'
+import '@/shared/ui/state-card.css'
 import './NotificationRow.css'
 import './NotificationsSkeleton.css'
 
@@ -17,7 +18,14 @@ export default function NotificationsSkeleton() {
           <span className={wave}>{'X'.repeat(14)}</span>
         </BlockTitle>
         {[0, 1, 2].map((index) => (
-          <List key={index} strong inset outline={false} mediaList className="notification-card">
+          <List
+            key={index}
+            strong
+            inset
+            outline={false}
+            mediaList
+            className="state-card notification-card"
+          >
             <ListItem>
               <span slot="media" className="notification-media">
                 <span className="skeleton-block skeleton-effect-wave notification-skeleton-icon" />

@@ -81,7 +81,7 @@ export default function NotificationsPage() {
       )}
       {sections.map((section) => (
         <section key={section.key}>
-          <BlockTitle>{section.title}</BlockTitle>
+          <BlockTitle>{`${section.title} (${section.notifications.length})`}</BlockTitle>
           {section.notifications.map((item) => (
             <NotificationRow key={item.id} notification={item} today={today} />
           ))}

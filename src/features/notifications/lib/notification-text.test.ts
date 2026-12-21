@@ -147,8 +147,8 @@ describe('notificationDetail', () => {
       lastOccurredTime: '2026-12-19T09:32:00Z',
     })
 
-    expect(notificationDetail(retried, TODAY)).toBe('3 forsøk · I dag 10:32')
-    expect(notificationDetail(stuck, TODAY)).toBe('2 forekomster · I går 10:32')
+    expect(notificationDetail(retried, TODAY)).toBe('3 forsøk, i dag 10:32')
+    expect(notificationDetail(stuck, TODAY)).toBe('2 forekomster, i går 10:32')
   })
 
   it.each(EXPECTED)('counts %s in the noun of its code', (code, _open, _resolved, noun) => {
@@ -158,7 +158,7 @@ describe('notificationDetail', () => {
       lastOccurredTime: '2026-12-20T09:32:00Z',
     })
 
-    expect(notificationDetail(item, TODAY)).toBe(`2 ${noun} · I dag 10:32`)
+    expect(notificationDetail(item, TODAY)).toBe(`2 ${noun}, i dag 10:32`)
   })
 
   it('falls back to "forekomster" for an unknown code', () => {
@@ -168,7 +168,7 @@ describe('notificationDetail', () => {
       lastOccurredTime: '2026-12-20T09:32:00Z',
     })
 
-    expect(notificationDetail(item, TODAY)).toBe('2 forekomster · I dag 10:32')
+    expect(notificationDetail(item, TODAY)).toBe('2 forekomster, i dag 10:32')
   })
 
   it('writes when a resolved problem was resolved, without the count', () => {

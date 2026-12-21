@@ -130,7 +130,7 @@ export function notificationTitle(
  * notificationDetail(
  *   { code: 'CALENDAR_PUSH_FAILED', status: 'OPEN', occurrenceCount: 3, lastOccurredTime: '2026-12-20T09:32:00Z', resolvedTime: null },
  *   '2026-12-20',
- * ) // '3 forsøk · I dag 10:32'
+ * ) // '3 forsøk, i dag 10:32'
  */
 export function notificationDetail(
   notification: Pick<
@@ -144,8 +144,9 @@ export function notificationDetail(
       ? `Løst ${formatInstant(notification.resolvedTime, today, { inSentence: true })}`
       : 'Løst'
   }
-  const when = formatInstant(notification.lastOccurredTime, today)
-  if (notification.occurrenceCount <= 1) return when
+  if (notification.occurrenceCount <= 1) return formatInstant(notification.lastOccurredTime, today)
+  // The time continues the count, so its day word has no capital: "3 forsøk, i dag 10:32".
+  const when = formatInstant(notification.lastOccurredTime, today, { inSentence: true })
   const text = TEXTS[notification.code] as CodeText | undefined
-  return `${notification.occurrenceCount} ${text?.noun ?? 'forekomster'} · ${when}`
+  return `${notification.occurrenceCount} ${text?.noun ?? 'forekomster'}, ${when}`
 }

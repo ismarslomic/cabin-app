@@ -1,19 +1,8 @@
-/* One card per notification, 12px apart. */
-.notification-card {
-  margin-bottom: 12px;
-  /* The title wraps over as many lines as it needs. */
-  --f7-list-item-title-white-space: normal;
-}
-
-/* A fixed-width area, so the titles of all cards start at the same place; the thin line after it
-   separates the icon from the text. It is on Framework7's own media box, stretched to the height
-   of the card, not on the icon's wrapper (which is only as tall as the icon). */
+/* A fixed-width area, so the titles of all cards start at the same place. */
 .notification-card .item-media {
-  align-self: stretch;
   box-sizing: content-box;
   width: 28px;
   padding-right: 12px;
-  border-right: 1px solid var(--f7-list-item-border-color);
 }
 
 .notification-media {
@@ -24,11 +13,40 @@
 }
 
 .notification-dot {
-  display: block;
+  position: absolute;
+  top: 50%;
+  /* Just before the chevron, which Framework7 draws at the right edge of the item. */
+  right: calc(var(--f7-list-item-padding-horizontal) + var(--f7-list-chevron-icon-area) - 4px);
   width: 10px;
   height: 10px;
+  margin-top: -5px;
   border-radius: 50%;
   background-color: var(--cabin-success);
+}
+
+/* Room for the dot, with or without it, so a title wraps the same on a read and an unread card.
+   `chevronCenter` is on the item, not the list: Framework7's rules for `li.media-item` would
+   out-rank the ones for the list and show a second chevron on the title row. */
+.list.notification-card li.media-item.chevron-center .item-link .item-inner {
+  padding-right: calc(
+    var(--f7-list-chevron-icon-area) + var(--f7-list-item-padding-horizontal) + 14px
+  );
+}
+
+/* Every card is as tall as one with a two-line title (the padding, two title lines and the footer
+   line), and the text sits in the middle, so a one-line title does not make a shorter card. `lh` is
+   the line height of the title, which it inherits. Where `lh` is unknown the line is ignored and
+   the cards keep the height of their text. */
+.list.notification-card .item-inner {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  /* Framework7 centres the item's children; in a column that would centre the text sideways. */
+  align-items: stretch;
+  min-height: calc(
+    2 * var(--f7-list-media-item-padding-vertical) + 2lh + var(--f7-list-item-footer-font-size) *
+      var(--f7-list-item-footer-line-height)
+  );
 }
 
 .notification-severity-INFO {
@@ -45,4 +63,10 @@
 
 .notification-severity-resolved {
   color: var(--cabin-muted);
+}
+
+/* A title of one long word (the server message of a code this app does not know) wraps instead of
+   being cut off. */
+.notification-card .item-title {
+  overflow-wrap: anywhere;
 }
