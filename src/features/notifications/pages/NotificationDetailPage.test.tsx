@@ -16,7 +16,7 @@ interface Server {
   /** The notification the server has; a PUT changes it, as the real server does. */
   notification: AppNotification
   /** What GET answers instead of the notification (a failure), while it returns one. */
-  getAnswer?: () => Response | undefined
+  getAnswer?: () => Response | Promise<Response> | undefined
   /** What PUT answers instead of applying the change (a failure), while it returns one. */
   putAnswer?: (body: { version: number; read: boolean }, calls: number) => Response | undefined
 }
@@ -293,6 +293,29 @@ describe('NotificationDetailPage', () => {
       { version: 2, read: false },
       { version: 3, read: true },
     ])
+  })
+
+  it('shows a skeleton of the page while the notification loads, then the page', async () => {
+    // Every request waits (StrictMode and invalidations may ask more than once).
+    const waiting: ((response: Response) => void)[] = []
+    const { server } = stubApi({
+      notification: read(),
+      getAnswer: () =>
+        new Promise<Response>((resolve) => {
+          waiting.push(resolve)
+        }),
+    })
+    await openNotification()
+
+    expect(await page().findByRole('status')).toHaveTextContent('Laster')
+    expect(document.querySelector('.page[data-name="notification"] .skeleton-text')).not.toBeNull()
+    expect(page().queryByRole('link', { name: /Marker som/ })).not.toBeInTheDocument()
+
+    for (const answer of waiting) answer(Response.json(server.notification))
+
+    expect(await page().findByRole('link', { name: 'Marker som ulest' })).toBeInTheDocument()
+    expect(page().queryByRole('status')).not.toBeInTheDocument()
+    expect(document.querySelector('.page[data-name="notification"] .skeleton-text')).toBeNull()
   })
 
   it('says the notification is gone for a 404, and has no toggle', async () => {

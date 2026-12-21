@@ -1,4 +1,5 @@
 import { Block, Button, List, ListItem, Navbar, Preloader } from 'framework7-react'
+import NotificationDetailSkeleton from '@/features/notifications/components/NotificationDetailSkeleton.tsx'
 import LinkedText from '@/features/notifications/components/LinkedText.tsx'
 import {
   LOAD_FAILED_TEXT,
@@ -17,6 +18,7 @@ import { formatInstant } from '@/shared/lib/times.ts'
 import AccordionCard from '@/shared/ui/AccordionCard.tsx'
 import AppPage from '@/shared/ui/AppPage.tsx'
 import ErrorState from '@/shared/ui/ErrorState.tsx'
+import '@/features/notifications/components/NotificationSummary.css'
 import './NotificationDetailPage.css'
 
 function NotFound() {
@@ -79,11 +81,7 @@ function NotificationDetail({ id }: { id: number }) {
   return (
     <AppPage name="notification" onRefresh={reload}>
       <Navbar title="Varsel" backLink="Tilbake" />
-      {state.status === 'loading' && (
-        <Block className="text-align-center">
-          <Preloader />
-        </Block>
-      )}
+      {state.status === 'loading' && <NotificationDetailSkeleton />}
       {state.status === 'error' && (
         <ErrorState
           message={LOAD_FAILED_TEXT}
