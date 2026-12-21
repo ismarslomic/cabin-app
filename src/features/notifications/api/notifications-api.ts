@@ -5,16 +5,32 @@ import { appFetch } from '@/shared/lib/http.ts'
 
 const JSON_HEADERS = { Accept: 'application/json' }
 
-/**
- * The caller's notifications, latest first (the API default of 100, no paging). `unread` asks for
- * the ones that are unread and still open, which is what the unread badge counts; `all` also
- * returns read and resolved ones.
- */
-export async function fetchNotifications(filter: NotificationFilter): Promise<AppNotification[]> {
-  const query = filter === 'unread' ? '?read=false&status=OPEN' : ''
-  const response = await appFetch(`/api/notifications${query}`, { headers: JSON_HEADERS })
+// The most the API returns (its default is 100), so a filter that narrows on the server is not cut
+// short by the page size. There is no paging: more than this many notifications is not expected.
+const MAX_NOTIFICATIONS = 500
+
+const QUERIES: Record<NotificationFilter, string[]> = {
+  // Two requests, because the two kinds are not one filter: technical problems still open (read or
+  // not), and functional messages not yet read.
+  current: ['category=TECHNICAL&status=OPEN', 'category=FUNCTIONAL&read=false'],
+  unread: ['read=false'],
+  all: [''],
+}
+
+async function fetchList(query: string): Promise<AppNotification[]> {
+  const parameters = [query, `limit=${MAX_NOTIFICATIONS}`].filter(Boolean).join('&')
+  const response = await appFetch(`/api/notifications?${parameters}`, { headers: JSON_HEADERS })
   await ensureOk(response)
   return (await response.json()) as AppNotification[]
+}
+
+/**
+ * The notifications of a filter, in no promised order (the page sorts them into sections). The
+ * `current` filter is the two server queries put together.
+ */
+export async function fetchNotifications(filter: NotificationFilter): Promise<AppNotification[]> {
+  const lists = await Promise.all(QUERIES[filter].map(fetchList))
+  return lists.flat()
 }
 
 /** One notification of the caller, with the `version` of the caller's read state. */

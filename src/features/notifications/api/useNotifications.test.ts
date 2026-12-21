@@ -69,7 +69,7 @@ describe('useNotifications', () => {
     await waitFor(() => {
       expect(requests).toHaveLength(1)
     })
-    expect(requests[0]?.url).toBe('/api/notifications')
+    expect(requests[0]?.url).toBe('/api/notifications?limit=500')
     await act(async () => {
       requests[0]?.resolve(Response.json([notification({ id: 1 })]))
       await Promise.resolve()
@@ -84,7 +84,36 @@ describe('useNotifications', () => {
     await waitFor(() => {
       expect(requests).toHaveLength(2)
     })
-    expect(requests[1]?.url).toBe('/api/notifications?read=false&status=OPEN')
+    expect(requests[1]?.url).toBe('/api/notifications?read=false&limit=500')
+  })
+
+  it('ignores the late answers of both requests of the current filter after the filter changes', async () => {
+    const requests = stubWithResolvers()
+    const { result, rerender } = renderHook(({ filter }) => useNotifications(filter), {
+      initialProps: { filter: 'current' as 'current' | 'all' },
+    })
+    await waitFor(() => {
+      expect(requests).toHaveLength(2)
+    })
+    rerender({ filter: 'all' })
+    await waitFor(() => {
+      expect(requests).toHaveLength(3)
+    })
+
+    await act(async () => {
+      requests[2]?.resolve(Response.json([notification({ id: 3 })]))
+      await Promise.resolve()
+    })
+    await act(async () => {
+      requests[0]?.resolve(Response.json([notification({ id: 1 })]))
+      requests[1]?.resolve(Response.json([notification({ id: 2 })]))
+      // Reading both bodies takes more than one tick: let the late answers be processed.
+      await new Promise((done) => setTimeout(done, 20))
+    })
+
+    await waitFor(() => {
+      expect(ids(result)).toEqual([3])
+    })
   })
 
   it('ignores an answer for a filter that is no longer shown', async () => {

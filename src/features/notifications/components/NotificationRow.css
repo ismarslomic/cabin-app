@@ -1,33 +1,34 @@
-.notification-row .item-title {
-  white-space: normal;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
+/* One card per notification, 12px apart. */
+.notification-card {
+  margin-bottom: 12px;
+  /* The title wraps over as many lines as it needs. */
+  --f7-list-item-title-white-space: normal;
 }
 
-.notification-row .item-footer {
+/* A fixed-width area, so the titles of all cards start at the same place; the thin line after it
+   separates the icon from the text. It is on Framework7's own media box, stretched to the height
+   of the card, not on the icon's wrapper (which is only as tall as the icon). */
+.notification-card .item-media {
+  align-self: stretch;
+  box-sizing: content-box;
+  width: 28px;
+  padding-right: 12px;
+  border-right: 1px solid var(--f7-list-item-border-color);
+}
+
+.notification-media {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
 }
 
 .notification-dot {
-  display: inline-block;
-  vertical-align: middle;
-  width: 8px;
-  height: 8px;
-  margin-right: 4px;
+  display: block;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
-  background-color: var(--f7-theme-color);
-}
-
-.notification-label-unread {
-  color: var(--f7-theme-color);
-  font-weight: 600;
-}
-
-.notification-label-resolved {
-  color: var(--f7-list-item-footer-text-color);
+  background-color: var(--cabin-success);
 }
 
 .notification-severity-INFO {
@@ -35,9 +36,13 @@
 }
 
 .notification-severity-WARN {
-  color: var(--f7-color-orange, currentColor);
+  color: var(--cabin-warning);
 }
 
 .notification-severity-ERROR {
-  color: var(--f7-color-red, currentColor);
+  color: var(--cabin-danger);
+}
+
+.notification-severity-resolved {
+  color: var(--cabin-muted);
 }

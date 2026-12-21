@@ -44,6 +44,9 @@
   --cabin-past: #566678;
   --cabin-current: #17794a;
   --cabin-upcoming: #0a66c9;
+
+  /* Notification severity: INFO uses the theme color, WARN `--cabin-warning`, ERROR this. */
+  --cabin-danger: #c62828;
 }
 
 .ios.dark {
@@ -78,4 +81,6 @@
   --cabin-past: #98a8ba;
   --cabin-current: #5ed998;
   --cabin-upcoming: #5ea9ff;
+
+  --cabin-danger: #ff6b6b;
 }

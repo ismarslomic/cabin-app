@@ -51,16 +51,12 @@ function stubApi(server: Server) {
     if (url.startsWith('/api/notifications?') || url === '/api/notifications') {
       const failure = server.listAnswer?.()
       if (failure) return Promise.resolve(failure)
-      const unreadOnly = url.includes('read=false&status=OPEN')
-      return Promise.resolve(
-        Response.json(
-          unreadOnly
-            ? server.notifications.filter(
-                (item) => item.readTime === null && item.status === 'OPEN',
-              )
-            : server.notifications,
-        ),
-      )
+      const query = new URL(url, 'http://localhost').searchParams
+      const matches = (item: AppNotification) =>
+        (!query.has('category') || item.category === query.get('category')) &&
+        (!query.has('status') || item.status === query.get('status')) &&
+        (!query.has('read') || (item.readTime === null) === (query.get('read') === 'false'))
+      return Promise.resolve(Response.json(server.notifications.filter(matches)))
     }
     const detail = /^\/api\/notifications\/(\d+)$/.exec(url)
     if (detail) {
@@ -78,30 +74,46 @@ function stubApi(server: Server) {
 const todayAt = (time: string) => `2026-12-20T${time}:00Z`
 const yesterdayAt = (time: string) => `2026-12-19T${time}:00Z`
 
+// The example of the design: 3 in Aktuelt, 3 in Uleste, 5 in Alle, and 2 on the badge.
 const sample = (): Server => ({
   unreadCount: 2,
   notifications: [
     notification({
       id: 1,
-      message: 'Kunne ikke hente sensordata',
+      code: 'CALENDAR_PUSH_FAILED',
       severity: 'ERROR',
-      lastOccurredTime: todayAt('09:10'),
       occurrenceCount: 3,
+      lastOccurredTime: todayAt('09:10'),
     }),
     notification({
       id: 2,
-      message: 'Kalenderen er ikke tilgjengelig',
+      code: 'SENSOR_FETCH_FAILED',
       severity: 'WARN',
-      status: 'RESOLVED',
       readTime: todayAt('09:30'),
       lastOccurredTime: todayAt('08:00'),
     }),
     notification({
       id: 3,
-      message: 'Ny rekord i skiløyper',
+      category: 'FUNCTIONAL',
+      code: 'SKI_RIDE_STATS_NEW',
       severity: 'INFO',
+      lastOccurredTime: todayAt('09:45'),
+    }),
+    notification({
+      id: 4,
+      category: 'FUNCTIONAL',
+      code: 'SKI_RIDE_STATS_NEW',
+      severity: 'INFO',
+      readTime: yesterdayAt('15:30'),
+      lastOccurredTime: yesterdayAt('14:12'),
+    }),
+    notification({
+      id: 5,
+      code: 'JLR_REQUEST_FAILED',
+      severity: 'WARN',
       status: 'RESOLVED',
       lastOccurredTime: yesterdayAt('15:00'),
+      resolvedTime: yesterdayAt('17:05'),
     }),
   ],
 })
@@ -145,50 +157,122 @@ describe('NotificationsPage', () => {
     window.history.replaceState(null, '', '/')
   })
 
-  it('shows the notifications under the day they last happened', async () => {
+  const cards = () =>
+    page()
+      .getAllByRole('link')
+      .filter((link) => link.getAttribute('href')?.startsWith('/varsler/'))
+  const headings = () =>
+    [...(document.querySelectorAll('.page[data-name="notifications"] .block-title') ?? [])].map(
+      (element) => element.textContent,
+    )
+
+  it('shows what needs attention under Aktuelt: open problems and unread messages', async () => {
     stubApi(sample())
     await openList()
 
-    expect(await page().findByText('I dag')).toBeInTheDocument()
-    expect(page().getByText('I går')).toBeInTheDocument()
-    const first = page().getByRole('link', { name: /Kunne ikke hente sensordata/ })
-    expect(first).toHaveAttribute('href', '/varsler/1/')
-    expect(within(first).getByText('Ulest')).toBeInTheDocument()
-    expect(within(first).getByText('10:10')).toBeInTheDocument()
-    expect(within(first).getByText('3 ganger')).toBeInTheDocument()
-    expect(within(first).queryByText('Løst')).not.toBeInTheDocument()
+    expect(await page().findByText('Åpne problemer')).toBeInTheDocument()
+    expect(headings()).toEqual(['Åpne problemer', 'Uleste meldinger'])
+    expect(cards().map((card) => card.getAttribute('href'))).toEqual([
+      '/varsler/1/',
+      '/varsler/2/',
+      '/varsler/3/',
+    ])
+    expect(page().getByRole('link', { name: 'Aktuelt' })).toHaveClass('button-active')
 
-    const resolvedRead = page().getByRole('link', { name: /Kalenderen er ikke tilgjengelig/ })
-    expect(within(resolvedRead).getByText('Løst')).toBeInTheDocument()
-    expect(within(resolvedRead).queryByText('Ulest')).not.toBeInTheDocument()
-    expect(within(resolvedRead).queryByText(/ganger/)).not.toBeInTheDocument()
+    const unreadProblem = page().getByRole('link', { name: /Kalenderen er ikke oppdatert/ })
+    expect(within(unreadProblem).getByText('3 forsøk · I dag 10:10')).toBeInTheDocument()
+    expect(within(unreadProblem).getByRole('img', { name: 'Feil' })).toHaveClass(
+      'notification-severity-ERROR',
+    )
+    expect(within(unreadProblem).getByRole('img', { name: 'Ulest' })).toBeInTheDocument()
 
-    const both = page().getByRole('link', { name: /Ny rekord i skiløyper/ })
-    expect(within(both).getByText('Ulest')).toBeInTheDocument()
-    expect(within(both).getByText('Løst')).toBeInTheDocument()
+    // A read problem stays while it is open, without the dot.
+    const readProblem = page().getByRole('link', {
+      name: /Kunne ikke hente data fra inn-\/utsjekkssensoren/,
+    })
+    expect(within(readProblem).getByRole('img', { name: 'Advarsel' })).toHaveClass(
+      'notification-severity-WARN',
+    )
+    expect(within(readProblem).queryByRole('img', { name: 'Ulest' })).not.toBeInTheDocument()
+
+    const message = page().getByRole('link', { name: /Ny skistatistikk/ })
+    expect(within(message).getByRole('img', { name: 'Info' })).toHaveClass(
+      'notification-severity-INFO',
+    )
+    expect(page().queryByText('Løste problemer')).not.toBeInTheDocument()
   })
 
-  it('shows only the unread open ones under Uleste, with an empty text when none', async () => {
-    const user = userEvent.setup()
-    const server = sample()
-    const { calls } = stubApi(server)
+  it('asks for the open technical problems and the unread messages under Aktuelt', async () => {
+    const { calls } = stubApi(sample())
     await openList()
-    await page().findByText('I dag')
+    await page().findByText('Åpne problemer')
+
+    expect(calls).toContain('GET /api/notifications?category=TECHNICAL&status=OPEN&limit=500')
+    expect(calls).toContain('GET /api/notifications?category=FUNCTIONAL&read=false&limit=500')
+  })
+
+  it('shows every unread notification under Uleste, a resolved one grayed under the open ones', async () => {
+    const user = userEvent.setup()
+    const { calls } = stubApi(sample())
+    await openList()
+    await page().findByText('Åpne problemer')
 
     await user.click(page().getByRole('link', { name: 'Uleste' }))
 
     await waitFor(() => {
-      expect(calls).toContain('GET /api/notifications?read=false&status=OPEN')
+      expect(calls).toContain('GET /api/notifications?read=false&limit=500')
     })
-    expect(await page().findByRole('link', { name: /Kunne ikke hente sensordata/ })).toBeVisible()
-    expect(page().queryByText(/Kalenderen er ikke tilgjengelig/)).not.toBeInTheDocument()
-    expect(page().queryByText(/Ny rekord i skiløyper/)).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(headings()).toEqual(['Åpne problemer', 'Meldinger', 'Løste problemer'])
+    })
+    expect(cards().map((card) => card.getAttribute('href'))).toEqual([
+      '/varsler/1/',
+      '/varsler/3/',
+      '/varsler/5/',
+    ])
+    // The icon keeps its severity but turns gray; the dot is the same as for an open one.
+    const resolved = page().getByRole('link', { name: /Henting fra JLR fungerer igjen/ })
+    expect(within(resolved).getByRole('img', { name: 'Advarsel' })).toHaveClass(
+      'notification-severity-resolved',
+    )
+    expect(within(resolved).getByRole('img', { name: 'Ulest' })).toBeInTheDocument()
+    expect(within(resolved).getByText('Løst i går 18:05')).toBeInTheDocument()
+  })
 
-    server.notifications = []
+  it('shows all five under Alle, grouped by problem, message and resolved problem', async () => {
+    const user = userEvent.setup()
+    const { calls } = stubApi(sample())
+    await openList()
+    await page().findByText('Åpne problemer')
+
     await user.click(page().getByRole('link', { name: 'Alle' }))
-    expect(await page().findByText('Ingen varsler')).toBeInTheDocument()
+
+    await waitFor(() => {
+      expect(calls).toContain('GET /api/notifications?limit=500')
+    })
+    await waitFor(() => {
+      expect(cards()).toHaveLength(5)
+    })
+    expect(headings()).toEqual(['Åpne problemer', 'Meldinger', 'Løste problemer'])
+    // The read message is only here, and without the dot.
+    const readMessage = cards().find((card) => card.getAttribute('href') === '/varsler/4/')
+    expect(readMessage).toBeDefined()
+    expect(within(readMessage as HTMLElement).queryByRole('img', { name: 'Ulest' })).toBeNull()
+    expect(within(readMessage as HTMLElement).getByText('I går 15:12')).toBeInTheDocument()
+  })
+
+  it('shows an empty text per segment', async () => {
+    const user = userEvent.setup()
+    const server = sample()
+    server.notifications = []
+    stubApi(server)
+    await openList()
+
+    expect(await page().findByText('Ingen aktuelle varsler')).toBeInTheDocument()
     await user.click(page().getByRole('link', { name: 'Uleste' }))
     expect(await page().findByText('Ingen uleste varsler')).toBeInTheDocument()
+    await user.click(page().getByRole('link', { name: 'Alle' }))
+    expect(await page().findByText('Ingen varsler')).toBeInTheDocument()
   })
 
   it('opens the detail, and keeps the chosen segment when coming back', async () => {
@@ -196,7 +280,7 @@ describe('NotificationsPage', () => {
     stubApi(sample())
     await openList()
     await user.click(await page().findByRole('link', { name: 'Uleste' }))
-    await user.click(await page().findByRole('link', { name: /Kunne ikke hente sensordata/ }))
+    await user.click(await page().findByRole('link', { name: /Kalenderen er ikke oppdatert/ }))
 
     expect(await screen.findByText('Antall ganger')).toBeInTheDocument()
     act(() => {
@@ -213,7 +297,7 @@ describe('NotificationsPage', () => {
     const user = userEvent.setup()
     const { calls } = stubApi(sample())
     await openList()
-    await page().findByText('I dag')
+    await page().findByText('Åpne problemer')
     const button = await waitFor(() => {
       const link = page().getByRole('link', { name: 'Les alle' })
       expect(link).not.toHaveClass('disabled')
@@ -233,28 +317,29 @@ describe('NotificationsPage', () => {
     })
     // The list and the badge ask the API again; the badge does not use the answer of the POST.
     await waitFor(() => {
-      expect(page().queryByText('Ulest')).not.toBeInTheDocument()
+      expect(page().queryByRole('img', { name: 'Ulest' })).not.toBeInTheDocument()
     })
-    await waitFor(() => {
-      expect(page().getByRole('link', { name: 'Les alle' })).toHaveClass('disabled')
-    })
+    // The unread message left Aktuelt; the open problems stay.
+    expect(headings()).toEqual(['Åpne problemer'])
+    expect(page().getByRole('link', { name: 'Aktuelt' })).toHaveClass('button-active')
   })
 
-  it('has "Les alle" disabled when nothing is unread', async () => {
-    stubApi({ ...sample(), unreadCount: 0 })
+  it('keeps "Les alle" enabled when only an unread resolved notification is left', async () => {
+    // The badge does not count resolved ones, but they are unread and "Les alle" clears them.
+    const server = sample()
+    server.unreadCount = 0
+    stubApi(server)
     await openList()
-    await page().findByText('I dag')
+    await page().findByText('Åpne problemer')
 
-    await waitFor(() => {
-      expect(page().getByRole('link', { name: 'Les alle' })).toHaveClass('disabled')
-    })
+    expect(page().getByRole('link', { name: 'Les alle' })).not.toHaveClass('disabled')
   })
 
   it('shows a toast when "Les alle" fails, and no alert', async () => {
     const user = userEvent.setup()
     stubApi({ ...sample(), markAllAnswer: () => new Response(null, { status: 500 }) })
     await openList()
-    await page().findByText('I dag')
+    await page().findByText('Åpne problemer')
     const button = await waitFor(() => {
       const link = page().getByRole('link', { name: 'Les alle' })
       expect(link).not.toHaveClass('disabled')
@@ -282,14 +367,14 @@ describe('NotificationsPage', () => {
     server.listAnswer = () => undefined
     await user.click(page().getByRole('link', { name: 'Prøv igjen' }))
 
-    expect(await page().findByText('I dag')).toBeInTheDocument()
+    expect(await page().findByText('Åpne problemer')).toBeInTheDocument()
   })
 
   it('fetches the list again on pull-to-refresh', async () => {
     const { calls } = stubApi(sample())
     await openList()
-    await page().findByText('I dag')
-    const lists = () => calls.filter((call) => call === 'GET /api/notifications').length
+    await page().findByText('Åpne problemer')
+    const lists = () => calls.filter((call) => call.startsWith('GET /api/notifications?')).length
     const before = lists()
     const done = vi.fn()
 

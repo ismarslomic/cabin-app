@@ -1,18 +1,16 @@
-import { Block, Link, List, ListGroup, ListItem, Navbar, NavRight } from 'framework7-react'
+import { Block, BlockTitle, Link, Navbar, NavRight } from 'framework7-react'
 import { useState } from 'react'
 import {
-  EMPTY_ALL_TEXT,
-  EMPTY_UNREAD_TEXT,
+  EMPTY_TEXTS,
   LIST_LOAD_FAILED_TEXT,
   MARK_ALL_FAILED_TEXT,
 } from '@/features/notifications/api/error-texts.ts'
 import { markAllNotificationsRead } from '@/features/notifications/api/notifications-api.ts'
 import type { NotificationFilter } from '@/features/notifications/api/types.ts'
-import { useUnreadBadge } from '@/features/notifications/api/unread-badge.ts'
 import { useNotifications } from '@/features/notifications/api/useNotifications.ts'
 import NotificationRow from '@/features/notifications/components/NotificationRow.tsx'
 import NotificationsSkeleton from '@/features/notifications/components/NotificationsSkeleton.tsx'
-import { daySectionsOf } from '@/features/notifications/lib/day-sections.ts'
+import { sectionsOf } from '@/features/notifications/lib/notification-sections.ts'
 import { classifyFailure } from '@/shared/lib/api-error.ts'
 import { todayInOslo } from '@/shared/lib/dates.ts'
 import AppPage from '@/shared/ui/AppPage.tsx'
@@ -20,19 +18,22 @@ import ErrorState from '@/shared/ui/ErrorState.tsx'
 import { handleCommonFailure, showFailureToast } from '@/shared/ui/failure-feedback.ts'
 import ViewSwitcher from '@/shared/ui/ViewSwitcher.tsx'
 
-const SEGMENTS = ['Alle', 'Uleste'] as const
+const SEGMENTS = ['Aktuelt', 'Uleste', 'Alle'] as const
 const FILTERS: Record<(typeof SEGMENTS)[number], NotificationFilter> = {
-  Alle: 'all',
+  Aktuelt: 'current',
   Uleste: 'unread',
+  Alle: 'all',
 }
 
 export default function NotificationsPage() {
   // The page stays mounted under the detail, so the chosen segment survives going there and back.
-  const [segment, setSegment] = useState<(typeof SEGMENTS)[number]>('Alle')
+  const [segment, setSegment] = useState<(typeof SEGMENTS)[number]>('Aktuelt')
   const filter = FILTERS[segment]
   const { state, reload } = useNotifications(filter)
-  const { count } = useUnreadBadge()
   const [marking, setMarking] = useState(false)
+  // Computed here so every card of a render agrees on what "today" is.
+  const today = todayInOslo()
+  const sections = state.status === 'ready' ? sectionsOf(state.notifications, filter) : []
 
   const markAll = async () => {
     setMarking(true)
@@ -56,7 +57,7 @@ export default function NotificationsPage() {
         <NavRight>
           <Link
             text="Les alle"
-            disabled={marking || !count}
+            disabled={marking}
             onClick={() => {
               void markAll()
             }}
@@ -73,23 +74,19 @@ export default function NotificationsPage() {
           }}
         />
       )}
-      {state.status === 'ready' && state.notifications.length === 0 && (
+      {state.status === 'ready' && sections.length === 0 && (
         <Block strong inset className="text-align-center color-gray">
-          {filter === 'unread' ? EMPTY_UNREAD_TEXT : EMPTY_ALL_TEXT}
+          {EMPTY_TEXTS[filter]}
         </Block>
       )}
-      {state.status === 'ready' && state.notifications.length > 0 && (
-        <List strong inset outline={false} className="notification-list">
-          {daySectionsOf(state.notifications, todayInOslo()).map((section) => (
-            <ListGroup key={section.date}>
-              <ListItem groupTitle title={section.label} />
-              {section.notifications.map((item) => (
-                <NotificationRow key={item.id} notification={item} />
-              ))}
-            </ListGroup>
+      {sections.map((section) => (
+        <section key={section.key}>
+          <BlockTitle>{section.title}</BlockTitle>
+          {section.notifications.map((item) => (
+            <NotificationRow key={item.id} notification={item} today={today} />
           ))}
-        </List>
-      )}
+        </section>
+      ))}
     </AppPage>
   )
 }

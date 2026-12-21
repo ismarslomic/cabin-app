@@ -91,6 +91,18 @@ describe('NotificationDetailPage', () => {
     window.history.replaceState(null, '', '/')
   })
 
+  it('shows the message once, without a title of its own, for a code it does not know', async () => {
+    stubApi({
+      notification: unread({
+        code: 'SOMETHING_NEW' as AppNotification['code'],
+        message: 'Noe nytt har skjedd',
+      }),
+    })
+    await openNotification()
+
+    expect(await screen.findAllByText('Noe nytt har skjedd')).toHaveLength(1)
+  })
+
   it('shows the message and the facts, and marks an unread notification as read', async () => {
     const { putBodies } = stubApi({
       notification: unread({
@@ -103,6 +115,8 @@ describe('NotificationDetailPage', () => {
     await openNotification()
 
     expect(await screen.findByText('Kunne ikke hente sensordata')).toBeInTheDocument()
+    // The short title of the code stands above the message of the latest occurrence.
+    expect(page().getByText('Kunne ikke hente data fra inn-/utsjekkssensoren')).toBeInTheDocument()
     expect(page().getByText('Åpen')).toBeInTheDocument()
     expect(page().getByText('3')).toBeInTheDocument()
     expect(page().getByText('fre 4. des. 09:32')).toBeInTheDocument()

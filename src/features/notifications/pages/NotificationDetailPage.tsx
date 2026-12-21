@@ -6,6 +6,7 @@ import {
   NOT_FOUND_TEXT,
 } from '@/features/notifications/api/error-texts.ts'
 import { useNotification } from '@/features/notifications/api/useNotification.ts'
+import { notificationTitle } from '@/features/notifications/lib/notification-text.ts'
 import { useProfile } from '@/features/profile/index.ts'
 import { todayInOslo } from '@/shared/lib/dates.ts'
 import { formatInstant } from '@/shared/lib/times.ts'
@@ -50,6 +51,12 @@ function NotificationDetail({ id }: { id: number }) {
       {notification && (
         <>
           <Block strong inset>
+            {/* A code this app does not know shows the message as its title: not twice. */}
+            {notificationTitle(notification) !== notification.message && (
+              <p>
+                <strong>{notificationTitle(notification)}</strong>
+              </p>
+            )}
             <LinkedText text={notification.message} />
           </Block>
           <List strong inset>

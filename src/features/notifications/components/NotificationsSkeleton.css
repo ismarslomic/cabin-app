@@ -11,7 +11,7 @@
 /* Same size as the severity icon it stands in for. */
 .notification-skeleton-icon {
   display: block;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
 }

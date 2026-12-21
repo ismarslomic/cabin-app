@@ -35,7 +35,7 @@ describe('notifications api', () => {
     fetchMock.mockReset()
   })
 
-  it('reads every notification, or only the unread open ones', async () => {
+  it('reads every notification, or every unread one, up to the API maximum', async () => {
     // A new Response per call: a body can be read once.
     fetchMock.mockImplementation(() => Promise.resolve(Response.json([notification()])))
     vi.stubGlobal('fetch', fetchMock)
@@ -43,8 +43,46 @@ describe('notifications api', () => {
     await expect(fetchNotifications('all')).resolves.toEqual([notification()])
     await fetchNotifications('unread')
 
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/notifications')
-    expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/notifications?read=false&status=OPEN')
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/notifications?limit=500')
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/notifications?read=false&limit=500')
+  })
+
+  it('puts the open technical problems and the unread messages together for the current filter', async () => {
+    fetchMock.mockImplementation((url: string) =>
+      Promise.resolve(
+        Response.json(
+          url.includes('category=TECHNICAL')
+            ? [notification({ id: 1 })]
+            : [notification({ id: 2, category: 'FUNCTIONAL' })],
+        ),
+      ),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await fetchNotifications('current')
+
+    expect(result.map((item) => item.id)).toEqual([1, 2])
+    expect(
+      fetchMock.mock.calls
+        .map((call) => call[0])
+        .toSorted((a, b) => String(a).localeCompare(String(b))),
+    ).toEqual([
+      '/api/notifications?category=FUNCTIONAL&read=false&limit=500',
+      '/api/notifications?category=TECHNICAL&status=OPEN&limit=500',
+    ])
+  })
+
+  it('fails the current filter when one of its two requests fails', async () => {
+    fetchMock.mockImplementation((url: string) =>
+      Promise.resolve(
+        url.includes('category=TECHNICAL')
+          ? Response.json({ code: 'X', message: 'x' }, { status: 500 })
+          : Response.json([]),
+      ),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(fetchNotifications('current')).rejects.toMatchObject({ status: 500 })
   })
 
   it('reads one notification by id', async () => {
