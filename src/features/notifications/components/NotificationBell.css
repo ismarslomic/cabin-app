@@ -1,0 +1,12 @@
+.navbar a.link.notification-bell-link {
+  position: relative;
+  width: 44px;
+  padding: 0;
+  justify-content: center;
+}
+
+.notification-bell-badge {
+  position: absolute;
+  top: 2px;
+  right: 0;
+}

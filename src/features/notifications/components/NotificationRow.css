@@ -1,0 +1,43 @@
+.notification-row .item-title {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.notification-row .item-footer {
+  display: flex;
+  gap: 8px;
+}
+
+.notification-dot {
+  display: inline-block;
+  vertical-align: middle;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background-color: var(--f7-theme-color);
+}
+
+.notification-label-unread {
+  color: var(--f7-theme-color);
+  font-weight: 600;
+}
+
+.notification-label-resolved {
+  color: var(--f7-list-item-footer-text-color);
+}
+
+.notification-severity-INFO {
+  color: var(--f7-theme-color);
+}
+
+.notification-severity-WARN {
+  color: var(--f7-color-orange, currentColor);
+}
+
+.notification-severity-ERROR {
+  color: var(--f7-color-red, currentColor);
+}

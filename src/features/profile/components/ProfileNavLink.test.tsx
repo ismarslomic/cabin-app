@@ -1,11 +1,11 @@
 import { screen } from '@testing-library/react'
-import { Navbar, Page } from 'framework7-react'
+import { Navbar, NavRight, Page } from 'framework7-react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { resetProfileStore } from '@/features/profile/api/profile-store.ts'
-import ProfileNavRight from '@/features/profile/components/ProfileNavRight.tsx'
+import ProfileNavLink from '@/features/profile/components/ProfileNavLink.tsx'
 import { renderWithF7 } from '@/test/render-f7.tsx'
 
-describe('ProfileNavRight', () => {
+describe('ProfileNavLink', () => {
   afterEach(() => {
     resetProfileStore()
   })
@@ -14,7 +14,9 @@ describe('ProfileNavRight', () => {
     renderWithF7(
       <Page>
         <Navbar title="Test">
-          <ProfileNavRight />
+          <NavRight>
+            <ProfileNavLink />
+          </NavRight>
         </Navbar>
       </Page>,
     )

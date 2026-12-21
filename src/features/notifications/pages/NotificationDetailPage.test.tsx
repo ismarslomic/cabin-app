@@ -190,8 +190,9 @@ describe('NotificationDetailPage', () => {
     await openNotification('/varsler/abc/')
 
     expect(await page().findByText('Varselet finnes ikke lenger')).toBeInTheDocument()
+    // The bell on Home asks for the count; nothing asks for the notification "abc".
     const asked = fetchMock.mock.calls.filter(
-      ([url]) => typeof url === 'string' && url.includes('/api/notifications'),
+      ([url]) => typeof url === 'string' && url.startsWith('/api/notifications/abc'),
     )
     expect(asked).toHaveLength(0)
   })
